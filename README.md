@@ -18,6 +18,9 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/Bas1cVisuals/Bloom-Studio?style=for-the-badge&label=License&color=f4f4f5&labelColor=18181b" alt="License" />
   </a>
+  <a href="https://www.patreon.com/RiteshBera">
+    <img src="https://img.shields.io/badge/Patreon-Support-FF424D?style=for-the-badge&logo=patreon&logoColor=white&labelColor=18181b" alt="Support on Patreon" />
+  </a>
 </p>
 
 <p align="center">
@@ -26,10 +29,12 @@
 </p>
 
 <p align="center">
+  <a href="https://bas1cvisuals.online/bloom-studio"><strong>Website</strong></a> ·
   <a href="#download--install"><strong>Download</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#how-it-works"><strong>Architecture</strong></a> ·
   <a href="#roadmap"><strong>Roadmap</strong></a> ·
+  <a href="https://www.patreon.com/RiteshBera"><strong>Support</strong></a> ·
   <a href="https://github.com/Bas1cVisuals/Bloom-Studio/discussions"><strong>Discussions</strong></a>
 </p>
 
@@ -235,6 +240,24 @@ cargo build --release
 - **Why does memory look higher while a 4K live video plays?** A single uncompressed 4K frame is ~33 MB. Media Foundation's decode queue plus swapchain buffers hold active frames while playing; pausing, using static wallpapers, enabling **Sync All** (shared decoder), or closing the window trims memory immediately.
 - **Does it hurt gaming FPS?** No — **Auto-pause on fullscreen apps** is enabled by default.
 - **Do I need FFmpeg?** No. Windows Media Foundation handles common formats out of the box; if `ffmpeg` is already on your `PATH`, Bloom quietly uses it as a fallback for exotic preview codecs.
+
+---
+
+## Support Bloom Studio
+
+Bloom Studio is **100% free, open-source, and ad-free** across Windows, Linux, and macOS. If it makes your desktop calmer and faster:
+
+<p align="center">
+  <a href="https://www.patreon.com/RiteshBera">
+    <img src="https://img.shields.io/badge/Patreon-Support%20RiteshBera-FF424D?style=for-the-badge&logo=patreon&logoColor=white" alt="Support on Patreon" />
+  </a>
+  <a href="https://github.com/sponsors/Bas1cVisuals">
+    <img src="https://img.shields.io/badge/GitHub%20Sponsors-@Bas1cVisuals-DB61A2?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors" />
+  </a>
+  <a href="https://github.com/Bas1cVisuals/Bloom-Studio">
+    <img src="https://img.shields.io/badge/Star%20This%20Repo-Show%20Support-e4e4e7?style=for-the-badge&logo=github&logoColor=18181b" alt="Star on GitHub" />
+  </a>
+</p>
 
 ---
 

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bloom Studio — Ultra-Lightweight Live Wallpaper Engine</title>
+  <meta name="description" content="Your desktop, in bloom. Ultra-lightweight ~1.87 MB native Rust multi-monitor live &amp; static wallpaper engine with Adaptive Glow Bento UI, Sync All, and zero Electron bloat." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Bloom Live Wallpaper Studio" />
+  <meta property="og:description" content="Native ~1.87 MB Rust engine with Direct3D 11, single-decode multi-monitor sync, and Adaptive Glow Bento UI." />
+  <meta property="og:url" content="https://bas1cvisuals.github.io/Bloom-Studio/" />
+  <meta property="og:image" content="https://bas1cvisuals.github.io/Bloom-Studio/assets/preview.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #0f0f12;
+      --card: #131317;
+      --elev: #1a1a20;
+      --border: #25252d;
+      --border-hi: #3a3a45;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --ok: #34d399;
+      --rose: #f0a6cb;
+      --rose-bg: rgba(219, 97, 162, 0.14);
+      --rose-bd: rgba(219, 97, 162, 0.34);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); }
+    body { margin: 0; font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; line-height: 1.55; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+    .glow { position: fixed; inset: 0; pointer-events: none; z-index: -1; background: radial-gradient(880px 380px at 50% -110px, rgba(255,255,255,0.10), transparent 70%), radial-gradient(560px 280px at 85% 24%, rgba(255,255,255,0.04), transparent 70%); }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+    a { color: #e4e4e7; text-decoration: none; }
+    a:hover { color: #ffffff; }
+    header { position: sticky; top: 0; z-index: 30; background: rgba(9,9,11,0.82); backdrop-filter: blur(14px); border-bottom: 1px solid #1c1c22; }
+    .nav { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15.5px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; background: #18181b; padding: 3px; }
+    .ver { font-size: 11px; color: #d4d4d8; border: 1px solid var(--border); background: var(--elev); padding: 1px 8px; border-radius: 999px; font-weight: 600; }
+    .nav-links { display: flex; gap: 20px; font-size: 13px; color: var(--muted); }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-act { display: flex; gap: 8px; align-items: center; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 15px; border-radius: 10px; border: 1px solid var(--border); background: var(--elev); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .16s ease; }
+    .btn:hover { border-color: var(--border-hi); background: #22222a; }
+    .btn-primary { background: #f4f4f5; color: #09090b; border-color: #f4f4f5; }
+    .btn-primary:hover { background: #ffffff; color: #09090b; }
+    .btn-sponsor { background: var(--rose-bg); border-color: var(--rose-bd); color: var(--rose); }
+    .btn-sponsor:hover { background: rgba(219,97,162,0.24); color: #ffd0e8; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+    .btn-lg { padding: 12px 20px; font-size: 14px; border-radius: 11px; }
+    .hero { padding: 68px 0 36px; text-align: center; }
+    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: #d4d4d8; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); margin-bottom: 18px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+    h1 { margin: 0 auto 14px; max-width: 780px; font-size: clamp(34px, 5vw, 56px); line-height: 1.07; letter-spacing: -0.03em; }
+    .lead { margin: 0 auto 26px; max-width: 660px; font-size: 17px; color: var(--muted); }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .meta-row { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; font-size: 12px; color: var(--dim); }
+    .shot { margin-top: 34px; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 28px 80px rgba(0,0,0,0.55); cursor: pointer; background: #0b0b0e; }
+    .shot img { width: 100%; display: block; }
+    section { padding: 52px 0; }
+    .head { text-align: center; max-width: 640px; margin: 0 auto 30px; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); font-weight: 700; margin-bottom: 6px; }
+    h2 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -0.02em; }
+    .head p { margin: 0; color: var(--muted); font-size: 14.5px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .card h3 { margin: 0 0 7px; font-size: 15.5px; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid #1e1e26; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); background: var(--surface); }
+    tr:last-child td { border-bottom: none; }
+    .ad-slot { margin: 24px auto; min-height: 82px; border-radius: 13px; border: 1px solid rgba(219,97,162,0.22); background: linear-gradient(90deg, rgba(219,97,162,0.06), rgba(255,255,255,0.03)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 16px; text-align: center; }
+    .ad-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dim); font-weight: 700; }
+    .ad-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-size: 13px; color: #d4d4d8; }
+    .support { background: linear-gradient(135deg, rgba(219,97,162,0.08), rgba(255,255,255,0.03)); border: 1px solid rgba(219,97,162,0.24); border-radius: 16px; padding: 28px; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    .support h3 { margin: 0 0 5px; font-size: 20px; }
+    .support p { margin: 0; color: var(--muted); max-width: 560px; font-size: 13.5px; }
+    details { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px 18px; margin-bottom: 10px; }
+    summary { font-weight: 600; cursor: pointer; font-size: 14px; }
+    details p { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
+    .lightbox { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; padding: 24px; }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 94vw; max-height: 88vh; border-radius: 12px; border: 1px solid var(--border-hi); }
+    footer { border-top: 1px solid #1c1c22; padding: 30px 0 38px; color: var(--dim); font-size: 12.5px; }
+    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: center; }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
+    .foot-links a { color: var(--muted); }
+    @media (max-width: 820px) { .grid-3 { grid-template-columns: 1fr; } .nav-links { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="glow"></div>
+  <header>
+    <div class="wrap nav">
+      <a href="#top" class="brand">
+        <img src="assets/icon.png" alt="Bloom Studio" />
+        <span>Bloom Studio</span>
+        <span class="ver" id="navVer">v2.1.0</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#download">Downloads</a>
+        <a href="#story">Story</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-act">
+        <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-sponsor">♥ Patreon</a>
+        <a href="https://github.com/Bas1cVisuals/Bloom-Studio" target="_blank" rel="noopener noreferrer" class="btn btn-sm">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <div class="wrap">
+        <div class="badge"><span class="dot"></span> Native Rust ~1.87 MB · MIT Open Source · Zero Electron Bloat</div>
+        <h1>Your desktop, in bloom.</h1>
+        <p class="lead">Ultra-lightweight multi-monitor live &amp; static wallpaper engine with <strong>Direct3D 11</strong>, single-decode <strong>Sync All</strong>, and an <strong>Adaptive Glow Bento UI</strong> that unloads completely when closed to the system tray.</p>
+        <div class="cta-row">
+          <a id="setupBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe" class="btn btn-primary btn-lg">Download Windows Installer (x64)</a>
+          <a id="portableBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe" class="btn btn-lg">Portable (~1.9 MB)</a>
+          <a href="#download" class="btn btn-lg">Linux &amp; macOS</a>
+        </div>
+        <div class="meta-row">
+          <span>Windows 10/11 (x64 &amp; ARM64)</span>
+          <span>·</span>
+          <span>Ubuntu / Debian</span>
+          <span>·</span>
+          <span>macOS ARM64</span>
+          <span>·</span>
+          <span>Free Forever</span>
+        </div>
+
+        <div class="ad-slot" data-slot="heroBanner"></div>
+
+        <div class="shot" id="previewShot">
+          <img src="assets/preview.webp" alt="Bloom Live Wallpaper Studio — Bento Dashboard" />
+        </div>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="head">
+          <div class="eyebrow">Engineered for Calm Speed</div>
+          <h2>Everything heavy apps get wrong, fixed natively</h2>
+          <p>No browser permanently parked in RAM. Zero impact on gaming FPS or battery life.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card"><h3>~1.87 MB Native Rust</h3><p>Direct3D 11 + DirectComposition + Media Foundation. WebView2 runs only while the Studio window is open and unloads on close.</p></div>
+          <div class="card"><h3>Single-Decode Sync All</h3><p>Drive multiple monitors from one shared video decoder with drag-to-display assignment—perfect sync at half the memory.</p></div>
+          <div class="card"><h3>Smart Auto-Pause</h3><p>Automatically pauses playback during fullscreen apps, workstation lock, or battery power using native Win32 &amp; WTS hooks.</p></div>
+          <div class="card"><h3>Adaptive Glow Bento UI</h3><p>Calm black &amp; white Adaptive Glow interface, Now Playing hero, borderless Collection shelf, and the Ceramic Bloom icon.</p></div>
+          <div class="card"><h3>3-Tier Wide-Codec Previews</h3><p>Instant <code>480×270</code> previews via Media Foundation out of the box—plus silent <code>ffmpeg</code> fallback for exotic codecs if installed.</p></div>
+          <div class="card"><h3>Flash-Free &amp; Trim Memory</h3><p>Instant hide-on-close to tray, automatic <code>trim_memory()</code>, and SHA-256 verified cross-platform GitHub releases.</p></div>
+        </div>
+
+        <div class="ad-slot" data-slot="midBanner"></div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <div class="head">
+          <div class="eyebrow">Cross-Platform Releases</div>
+          <h2>Download Bloom Studio <span id="dlVer">v2.1.0</span></h2>
+          <p>Signed-free, transparent builds with <code>SHA256SUMS.txt</code> on every GitHub release.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Platform</th><th>Architecture</th><th>Recommended Installer</th><th>Portable</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Windows 10 / 11</strong></td><td><code>x86_64</code></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe">BloomStudio-Setup-x86_64.exe</a></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe">Portable EXE</a></td></tr>
+              <tr><td><strong>Windows 11 on ARM</strong></td><td><code>ARM64</code></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-arm64.exe">BloomStudio-Setup-arm64.exe</a></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-arm64.exe">Portable EXE</a></td></tr>
+              <tr><td><strong>Ubuntu / Debian</strong></td><td><code>amd64 / arm64</code></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.deb</code> Packages</a></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.tar.gz</code> Archives</a></td></tr>
+              <tr><td><strong>macOS</strong></td><td><code>ARM64</code></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BoomStudio-macOS-arm64.dmg">BoomStudio-macOS-arm64.dmg</a></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.tar.gz</code></a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="story">
+      <div class="wrap">
+        <div class="head">
+          <div class="eyebrow">Evolution</div>
+          <h2>How Boom became Bloom</h2>
+        </div>
+        <div class="grid-3">
+          <div class="card"><h3>01 · Aura Paper</h3><p>Proved native Rust + D3D11 + DirectComposition live wallpapers could unload their UI cleanly on close.</p></div>
+          <div class="card"><h3>02 · Boom Studio (v1.0–1.1)</h3><p>Added 3-tier previews, automatic <code>trim_memory()</code>, real installers, and the shared single-decode multi-monitor engine.</p></div>
+          <div class="card"><h3>03 · Bloom Studio (v2.0–2.1)</h3><p>Sculpted Ceramic Bloom icon, Adaptive Glow Bento Dashboard, and drag-to-display monitor assignment.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" style="max-width:820px;margin:0 auto;">
+      <div class="wrap">
+        <div class="head"><h2>Quick FAQ</h2></div>
+        <details><summary>Does Bloom Studio use Electron?</summary><p>No — it is a ~1.87 MB native Rust binary. WebView2 runs only while the Studio window is open and is destroyed on close.</p></details>
+        <details><summary>Does it affect gaming FPS?</summary><p>No. Auto-pause on fullscreen apps is enabled by default using native Win32 &amp; WTS hooks.</p></details>
+        <details><summary>Do I need to install FFmpeg?</summary><p>No. Windows Media Foundation handles common formats out of the box; if <code>ffmpeg</code> is already on PATH, Bloom uses it silently as a fallback.</p></details>
+      </div>
+    </section>
+
+    <section id="support" style="padding-top:10px;">
+      <div class="wrap">
+        <div class="support">
+          <div>
+            <div class="eyebrow" style="color:var(--rose);">Support Development</div>
+            <h3>Keep Bloom Studio free &amp; ad-free</h3>
+            <p>Built independently by <strong>BAS1C VISUALS</strong> (Ritesh Bera). Back ongoing releases, HLSL shaders, and cross-platform builds on Patreon or GitHub Sponsors.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-lg btn-sponsor">♥ Support on Patreon</a>
+            <a href="https://github.com/sponsors/Bas1cVisuals" target="_blank" rel="noopener noreferrer" class="btn btn-lg">GitHub Sponsors</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <span>© 2026 Bloom Studio · BAS1C VISUALS · MIT License</span>
+      <div class="foot-links">
+        <a href="https://bas1cvisuals.online/bloom-studio">BAS1C VISUALS</a>
+        <a href="https://bas1cvisuals.online/omnigrab">OmniGrab</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/Bas1cVisuals/Bloom-Studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lb"><img src="assets/preview.webp" alt="Bloom Studio Full Preview" /></div>
+
+  <script src="assets/ads-config.js"></script>
+  <script>
+    (function () {
+      const lb = document.getElementById("lb");
+      document.getElementById("previewShot").addEventListener("click", () => lb.classList.add("open"));
+      lb.addEventListener("click", () => lb.classList.remove("open"));
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
+
+      // Live GitHub Releases sync
+      fetch("https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases/latest")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((rel) => {
+          if (!rel || !rel.tag_name) return;
+          document.getElementById("navVer").textContent = rel.tag_name;
+          document.getElementById("dlVer").textContent = rel.tag_name;
+          const assets = Array.isArray(rel.assets) ? rel.assets : [];
+          const setup = assets.find((a) => /setup-x86_64\.exe$/i.test(a.name || ""));
+          const port = assets.find((a) => /windows-x86_64\.exe$/i.test(a.name || ""));
+          if (setup && setup.browser_download_url) {
+            const btn = document.getElementById("setupBtn");
+            btn.href = setup.browser_download_url;
+            btn.textContent = `Download ${rel.tag_name} Installer (${(setup.size / 1048576).toFixed(1)} MB)`;
+          }
+          if (port && port.browser_download_url) {
+            const pb = document.getElementById("portableBtn");
+            pb.href = port.browser_download_url;
+            pb.textContent = `Portable (${(port.size / 1048576).toFixed(1)} MB)`;
+          }
+        }).catch(() => {});
+
+      // Sponsor / AdSense slots
+      const cfg = window.BLOOM_ADS || { enabled: false };
+      document.querySelectorAll(".ad-slot[data-slot]").forEach((el) => {
+        const meta = (cfg.slots && cfg.slots[el.getAttribute("data-slot")]) || {};
+        if (cfg.enabled && cfg.publisherId && !cfg.publisherId.includes("0000000000000000")) {
+          if (!document.getElementById("adsense-sdk")) {
+            const s = document.createElement("script");
+            s.id = "adsense-sdk";
+            s.async = true;
+            s.crossOrigin = "anonymous";
+            s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(cfg.publisherId)}`;
+            document.head.appendChild(s);
+          }
+          el.innerHTML = "";
+          const ins = document.createElement("ins");
+          ins.className = "adsbygoogle";
+          ins.style.display = "block";
+          ins.style.width = "100%";
+          ins.setAttribute("data-ad-client", cfg.publisherId);
+          ins.setAttribute("data-ad-slot", meta.id || "");
+          ins.setAttribute("data-ad-format", "auto");
+          ins.setAttribute("data-full-width-responsive", "true");
+          el.appendChild(ins);
+          try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
+        } else {
+          const url = (cfg.support && cfg.support.patreon) || "https://www.patreon.com/RiteshBera";
+          el.innerHTML = "";
+          const lbl = document.createElement("div"); lbl.className = "ad-lbl"; lbl.textContent = meta.label || "Support";
+          const row = document.createElement("div"); row.className = "ad-row";
+          const span = document.createElement("span"); span.textContent = meta.houseTitle || "Keep Bloom Studio free & open source.";
+          const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer sponsored"; a.className = "btn btn-sm btn-sponsor"; a.textContent = `♥ ${meta.houseCta || "Support on Patreon"}`;
+          row.append(span, a); el.append(lbl, row);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
