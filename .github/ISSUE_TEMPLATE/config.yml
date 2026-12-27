@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Official Bloom Studio Page
-    url: https://bas1cvisuals.online/bloom-studio
-    about: Features, screenshots, and live downloads on BAS1C VISUALS.
+  - name: Official Bloom Studio Website
+    url: https://bloomstudio.bas1cvisuals.online/
+    about: Features, screenshots, and live cross-platform downloads.
   - name: Latest Releases & Checksums
     url: https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest
     about: Download Windows, Linux & macOS installers with SHA-256 verification.

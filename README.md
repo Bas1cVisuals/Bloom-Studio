@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <a href="https://bas1cvisuals.online/bloom-studio"><strong>Website</strong></a> ·
+  <a href="https://bloomstudio.bas1cvisuals.online/"><strong>Website</strong></a> ·
   <a href="#download--install"><strong>Download</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#how-it-works"><strong>Architecture</strong></a> ·
