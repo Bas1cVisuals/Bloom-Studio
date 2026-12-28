@@ -295,6 +295,7 @@ dependencies = [
  "anyhow",
  "ed25519-dalek",
  "image",
+ "native-tls",
  "rfd",
  "semver",
  "serde",
