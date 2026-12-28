@@ -24,8 +24,8 @@
 </p>
 
 <p align="center">
-  <strong>Your desktop, in bloom.</strong><br/>
-  A fast, calm, multi-monitor live &amp; static wallpaper engine powered by a <strong>~1.92 MB native Rust engine</strong> and an <strong>on-demand WebView2 Bento Studio UI</strong> that unloads completely when closed to the system tray.
+  <strong>A native desktop wallpaper engine that gets out of your way.</strong><br/>
+  <strong>1.94 MB Rust engine</strong> for Windows, Linux, and macOS — with a hardware-accelerated multi-monitor pipeline and an <strong>on-demand WebView2 UI</strong> that unloads when you close it to the tray.
 </p>
 
 <p align="center">
@@ -51,16 +51,16 @@
 
 ---
 
-## Signature Cosmic Collection — Shipped in `v2.2.0` (`© Bas1c Visuals`)
+## Signature Cosmic Collection — In-App `1K / 2K / 4K` Packs (`© Bas1c Visuals`)
 
-> **Download `1K`, `2K`, or `4K` directly inside Bloom Studio. Zero raw `.mp4` files written to disk.**
+> **Pick your resolution once. Cached per tier for instant offline switching. No raw `.mp4` files saved to disk.**
 
-**Bloom Live Wallpaper Studio `v2.2.0`** ships with our encrypted **Signature Cosmic Collection** (`BLMPAK01`, SHA-256 CTR encrypted) — pick your quality tier right inside the app (`Cosmic | 1K | 2K | 4K`):
+Bloom ships with 8 original live wallpapers packaged in encrypted `BLMPAK01` vaults (SHA-256 CTR). Choose `1K`, `2K`, or `4K` inside the Collection bar:
 
-- **In-app download & hot-swap:** Switch between **`1K` (~26.4 MB)**, **`2K` (~70.4 MB)**, and **`4K` (~130.6 MB)** anytime from the Collection bar with live progress & cancel.
-- **Zero-disk RAM playback:** Decrypted strictly in memory via `SHCreateMemStream` → `MFCreateMFByteStreamOnStream` — no `.mp4` ever touches your drive.
-- **Protected & non-removable:** In-house wallpapers stay safely inside the app (marked `COSMIC · IN-HOUSE`) and cannot be accidentally deleted or relocated.
-- **Preview only on GitHub:** Below are **low-res (`960×540`) watermarked previews** — original 4K60 renders are **not** distributed in this repository.
+- **Per-tier offline cache:** Each tier saves separately (`cosmic-1k.bpk` **26.4 MB**, `cosmic-2k.bpk` **70.4 MB**, `cosmic-4k.bpk` **130.6 MB** — **227.3 MB** max if you cache all three). Switching back to a downloaded tier is instant and offline.
+- **In-memory playback (Windows):** Decrypted straight to RAM via `SHCreateMemStream` → `MFCreateMFByteStreamOnStream`. No `.mp4` is written to disk.
+- **Honest scope note:** Client-side encryption prevents casual file extraction and accidental deletion (`COSMIC · IN-HOUSE` items cannot be removed or relocated), not screen recording or reverse engineering.
+- **Preview only on GitHub:** The images below are **low-res (`960×540`) watermarked previews** — full renders are not committed to this repo.
 
 #### Previews (`© Bas1c Visuals`)
 
@@ -102,15 +102,15 @@ Most desktop wallpaper engines bundle an entire browser (`150–400 MB`), keep h
 
 | What Matters | Typical Heavy Wallpaper Apps | Bloom Live Wallpaper Studio |
 | :--- | :--- | :--- |
-| **Binary / Download Size** | 100 – 400+ MB (bundled browser) | **~1.92 MB** native Rust executable |
-| **UI RAM While in Tray** | Persistent browser process 24/7 | **Destroyed on close** + auto `trim_memory()` |
-| **Multi-Monitor Video Sync** | 1 decoder per monitor | **1 shared decoder** across synced displays |
-| **Static Wallpapers** | Often keeps render loop alive | **0% GPU**, zero idle timers |
-| **Multi-Monitor Controls** | Nested dropdown menus | **Bento Display Cards + Drag-to-Display** |
-| **In-House Cosmic Packs** | Unprotected raw videos | **`1K / 2K / 4K` encrypted RAM-only vault** |
-| **Video Preview Codecs** | Fails silently on uncommon codecs | **3-tier pipeline** (MF + NV12 + optional `ffmpeg`) |
-| **Open / Close Latency** | White/black blank flash | **Flash-free reveal** & cache-busted WebView2 UI |
-| **Release Integrity** | Plain unsigned downloads | **`SHA256SUMS.txt`** + Ed25519 updater architecture |
+| **Windows Executable** | 100 – 400+ MB (bundled browser) | **1.94 MB** native Rust binary (with system TLS) |
+| **UI Process While in Tray** | Often stays resident 24/7 | **Destroyed on close** + `trim_memory()` |
+| **Multi-Monitor Video Sync** | Often 1 decoder per monitor | **1 shared decoder** across synced displays |
+| **Static Wallpapers** | Sometimes keeps render loop active | **0% GPU**, no idle render timers |
+| **Multi-Monitor Assignment** | Nested dropdown menus | **Display cards + drag-to-display** |
+| **In-House Cosmic Packs** | Plain local media files | **`1K / 2K / 4K` per-tier cached RAM-only vault** |
+| **Video Preview Codecs** | Breaks silently on exotic codecs | **3-tier pipeline** (MF + NV12 + optional `ffmpeg`) |
+| **Window Open / Upgrade UX** | Blank flash / stale cached UI | **Flash-free reveal** + `?v=<version>` cache-busting |
+| **Release Integrity** | Plain downloads | **`SHA256SUMS.txt`** + Ed25519 updater plumbing |
 
 ---
 
@@ -128,7 +128,7 @@ Most desktop wallpaper engines bundle an entire browser (`150–400 MB`), keep h
 - **Smart Auto-Pause** — Pauses live playback automatically when a **fullscreen app or game** is active, on **battery / Energy Saver**, on **session lock (`Win+L`)**, or during **sleep/suspend**.
 - **Silent Mute & Eco Mode** — Forces effective volume to `0.0` when muted; optional **30 FPS Eco cap** halves composition wakeups on laptops.
 - **Automatic Memory Trimming** — Runs `trim_memory()` after thumbnail extraction, wallpaper switches, removals, **Stop**, and closing to the tray.
-- **Bulletproof Recovery** — Handles Explorer restarts (`TaskbarCreated`), display hot-plugs, sleep/wake transitions, missing drives (with 1-click **Relocate**), and corrupt configs (automatic backup).
+- **Fault Recovery** — Handles Explorer restarts (`TaskbarCreated`), display hot-plugs, sleep/wake transitions, missing drives (with 1-click **Relocate**), and corrupt configs (automatic backup).
 
 ### Wide-Codec Media Previews (Zero Bloat)
 Generates crisp `480×270` cached JPEG previews atomically using a 3-tier chain:
@@ -139,9 +139,9 @@ Generates crisp `480×270` cached JPEG previews atomically using a 3-tier chain:
 ### Quick Start Instructions
 1. **Install & Launch** — Grab the installer or portable binary above (or visit the [auto-detecting website](https://bloomstudio.bas1cvisuals.online/) to get the right build for your OS & CPU automatically).
 2. **Add Your Media** — Click **`+ Add Media`** or drag-and-drop any `MP4`, `WebM`, `MKV`, `MOV`, `PNG`, `JPG`, or `WebP` file straight into Bloom Studio.
-3. **Download Cosmic Packs (`1K / 2K / 4K`)** — In the Collection bar, click **`1K`**, **`2K`**, or **`4K`** next to `Cosmic`. Bloom downloads the encrypted `BLMPAK01` vault, verifies it, and unlocks all 8 `COSMIC · IN-HOUSE` live wallpapers with zero-disk RAM playback.
-4. **Assign Across Monitors** — Toggle **`Sync All`** for frame-locked 1-decoder playback, or turn it off and **drag any wallpaper card directly onto Display 1 or Display 2**.
-5. **Close to Tray** — Closing the Studio window destroys WebView2 and calls `trim_memory()`, leaving only the lightweight native engine running.
+3. **Download Cosmic Packs (`1K / 2K / 4K`)** — In the Collection bar, click **`1K`**, **`2K`**, or **`4K`** next to `Cosmic`. Each tier downloads once via system TLS (Schannel on Windows), verifies its encrypted header/TOC, and caches locally (`cosmic-1k/2k/4k.bpk`) for instant offline switching.
+4. **Assign Across Monitors** — Leave **`Sync All`** on for frame-locked 1-decoder playback, or turn it off and **drag any wallpaper card directly onto Display 1 or Display 2**.
+5. **Close to Tray (Autopilot On)** — Fullscreen auto-pause, battery auto-pause, and start-minimized are **enabled by default**. Closing the Studio window destroys WebView2 and trims memory.
 
 ### Keyboard Shortcuts
 | Shortcut | Action |
@@ -160,9 +160,9 @@ Bloom splits work into **two clean layers** so you get native speed *and* a mode
 
 ```mermaid
 flowchart LR
-    subgraph Engine ["Always-On Native Rust Engine (~1.92 MB)"]
+    subgraph Engine ["Always-On Native Rust Engine (1.94 MB)"]
         MF["Media Foundation + D3D11 + DirectComposition"]
-        Vault["Encrypted Cosmic Vault (BLMPAK01 → RAM Stream)"]
+        Vault["Encrypted Cosmic Vault (Per-Tier Cache → RAM Stream)"]
         Tray["System Tray, Hot-Plug & Auto-Pause Watcher"]
         Thumb["3-Tier Wide-Codec Thumbnail Pipeline"]
         Upd["Signed Ed25519 / SHA-256 Updater"]
@@ -207,16 +207,23 @@ flowchart LR
 
 ## Roadmap
 
-### Shipped (`v2.2.0`)
-- [x] Native Rust engine (`~1.92 MB`) with Direct3D 11 + DirectComposition + Media Foundation
-- [x] Single-decode shared multi-monitor sync (`Sync All`)
+### Shipped (`v2.2.0` + `main` fixes)
+- [x] Native Rust engine (`1.94 MB` Windows x64) with Direct3D 11 + DirectComposition + Media Foundation
+- [x] Single-decode shared multi-monitor sync (`Sync All`) + drag-to-display assignment
 - [x] Bento Studio Dashboard + Adaptive Glow (Black & White themes) + Ceramic Bloom icon
-- [x] Drag-to-display multi-monitor assignment
-- [x] Encrypted in-app **Signature Cosmic Collection** (`1K / 2K / 4K` download picker, zero-disk RAM playback, non-removable)
+- [x] Encrypted **Signature Cosmic Collection** (`1K / 2K / 4K` with **per-tier offline cache** and RAM-only playback)
+- [x] System TLS (`native-tls` / Schannel) wired into `ureq` for reliable HTTPS downloads
 - [x] 3-tier wide-codec `480×270` thumbnail previews
 - [x] Flash-free open, instant hide-on-close, cache-busted WebView2 UI, and automatic `trim_memory()`
 - [x] Auto-detecting download website (`bloomstudio.bas1cvisuals.online`) synced live with GitHub Releases
 - [x] Cross-platform CI (`windows`, `linux-x64`, `linux-arm64`, `macos-arm64`) with `rust-cache` & `SHA256SUMS.txt`
+
+### Known Limitations (No Sugarcoating)
+- **Unsigned binaries:** Expect a Windows SmartScreen prompt until code signing is funded.
+- **macOS live video:** Static wallpapers work natively; live video playback is not yet implemented on macOS.
+- **Linux live video:** Delegates playback to `mpvpaper` (Wayland) or `mpv` (X11), which must be installed separately.
+- **4K live video RAM:** One uncompressed 4K frame is ~33 MB, so Media Foundation's active decode queue still uses real VRAM/RAM during playback — closing the UI and using **Sync All** keeps overhead as low as the OS allows.
+- **`v2.2.0` tag note:** Critical HTTPS TLS, cache-busting, and per-tier caching fixes landed on `main` right after `v2.2.0` was tagged — **`v2.2.1`** is needed so the downloadable GitHub installers include them.
 
 ### Planned Next
 - [ ] **Real-time procedural / shader-rendered live wallpapers** *(infinite resolution, zero video files, 100% offline)*
@@ -274,7 +281,8 @@ cargo build --release
 
 ## Quick FAQ
 
-- **Does Bloom Studio use Electron?** No. It is a native Rust binary (`~1.92 MB`). It uses the OS's built-in WebView2 only while the Studio window is open and destroys it when closed to the tray.
+- **Does Bloom Studio use Electron?** No. It is a `1.94 MB` native Rust binary. It uses the OS's built-in WebView2 only while the Studio window is open and destroys it when closed to the tray.
+- **Do I have to re-download Cosmic quality tiers every time?** No. Each downloaded tier (`1K`, `2K`, `4K`) caches separately in `%LOCALAPPDATA%\Aurapaper\cosmic-{1k,2k,4k}.bpk` for instant offline switching.
 - **Why does memory look higher while a 4K live video plays?** A single uncompressed 4K frame is ~33 MB. Media Foundation's decode queue plus swapchain buffers hold active frames while playing; pausing, using static wallpapers, enabling **Sync All** (shared decoder), or closing the window trims memory immediately.
 - **Does it hurt gaming FPS?** No — **Auto-pause on fullscreen apps** is enabled by default.
 - **Do I need FFmpeg?** No. Windows Media Foundation handles common formats out of the box; if `ffmpeg` is already on your `PATH`, Bloom quietly uses it as a fallback for exotic preview codecs.
