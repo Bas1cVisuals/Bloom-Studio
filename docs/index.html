@@ -102,7 +102,7 @@
       <a href="#top" class="brand">
         <img src="assets/icon.png" alt="Bloom Studio" />
         <span>Bloom Studio</span>
-        <span class="ver" id="navVer">v2.1.0</span>
+        <span class="ver" id="navVer">v2.2.0</span>
       </a>
       <nav class="nav-links">
         <a href="#features">Features</a>
@@ -124,14 +124,16 @@
         <h1>Your desktop, in bloom.</h1>
         <p class="lead">Ultra-lightweight multi-monitor live &amp; static wallpaper engine with <strong>Direct3D 11</strong>, single-decode <strong>Sync All</strong>, and an <strong>Adaptive Glow Bento UI</strong> that unloads completely when closed to the system tray.</p>
         <div class="cta-row">
-          <a id="setupBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe" class="btn btn-primary btn-lg">Download Windows Installer (x64)</a>
+          <a id="setupBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe" class="btn btn-primary btn-lg">Download for Your Device</a>
           <a id="portableBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe" class="btn btn-lg">Portable (~1.9 MB)</a>
-          <a href="#download" class="btn btn-lg">Linux &amp; macOS</a>
+          <a href="#download" class="btn btn-lg">All Platforms</a>
         </div>
         <div class="meta-row">
+          <span id="detectedHint">Auto-detecting platform…</span>
+          <span>·</span>
           <span>Windows 10/11 (x64 &amp; ARM64)</span>
           <span>·</span>
-          <span>Ubuntu / Debian</span>
+          <span>Linux (x64 &amp; ARM64)</span>
           <span>·</span>
           <span>macOS ARM64</span>
           <span>·</span>
@@ -170,20 +172,22 @@
       <div class="wrap">
         <div class="head">
           <div class="eyebrow">Cross-Platform Releases</div>
-          <h2>Download Bloom Studio <span id="dlVer">v2.1.0</span></h2>
-          <p>Signed-free, transparent builds with <code>SHA256SUMS.txt</code> on every GitHub release.</p>
+          <h2>Download Bloom Studio <span id="dlVer">v2.2.0</span></h2>
+          <p>Automatically synced with GitHub Releases · <code>SHA256SUMS.txt</code> included on every build.</p>
         </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Platform</th><th>Architecture</th><th>Recommended Installer</th><th>Portable</th></tr></thead>
             <tbody>
-              <tr><td><strong>Windows 10 / 11</strong></td><td><code>x86_64</code></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe">BloomStudio-Setup-x86_64.exe</a></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe">Portable EXE</a></td></tr>
-              <tr><td><strong>Windows 11 on ARM</strong></td><td><code>ARM64</code></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-arm64.exe">BloomStudio-Setup-arm64.exe</a></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-arm64.exe">Portable EXE</a></td></tr>
-              <tr><td><strong>Ubuntu / Debian</strong></td><td><code>amd64 / arm64</code></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.deb</code> Packages</a></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.tar.gz</code> Archives</a></td></tr>
-              <tr><td><strong>macOS</strong></td><td><code>ARM64</code></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BoomStudio-macOS-arm64.dmg">BoomStudio-macOS-arm64.dmg</a></td><td><a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.tar.gz</code></a></td></tr>
+              <tr data-plat="win-x64"><td><strong>Windows 10 / 11</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>x86_64</code></td><td><a id="dl-win-x64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe">BloomStudio-Setup-x86_64.exe</a></td><td><a id="dl-win-x64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe">Portable EXE</a></td></tr>
+              <tr data-plat="win-arm64"><td><strong>Windows 11 on ARM</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-win-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-arm64.exe">BloomStudio-Setup-arm64.exe</a></td><td><a id="dl-win-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-arm64.exe">Portable EXE</a></td></tr>
+              <tr data-plat="linux-x64"><td><strong>Ubuntu / Debian</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>x86_64</code></td><td><a id="dl-linux-x64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.deb</code> Package</a></td><td><a id="dl-linux-x64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-x86_64.tar.gz"><code>.tar.gz</code> Archive</a></td></tr>
+              <tr data-plat="linux-arm64"><td><strong>Linux ARM64</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-linux-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.deb</code> Package</a></td><td><a id="dl-linux-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-arm64.tar.gz"><code>.tar.gz</code> Archive</a></td></tr>
+              <tr data-plat="mac-arm64"><td><strong>macOS</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-mac-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BoomStudio-macOS-arm64.dmg">BoomStudio-macOS-arm64.dmg</a></td><td><a id="dl-mac-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-macos-arm64.tar.gz"><code>.tar.gz</code> Archive</a></td></tr>
             </tbody>
           </table>
         </div>
+        <p id="cosmicPacksMeta" style="text-align:center;margin-top:14px;font-size:12.5px;color:var(--dim);">In-app Encrypted Cosmic Packs (1K · 2K · 4K) download directly inside Bloom Studio with zero-disk RAM playback.</p>
       </div>
     </section>
 
@@ -249,27 +253,164 @@
       lb.addEventListener("click", () => lb.classList.remove("open"));
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
 
-      // Live GitHub Releases sync
-      fetch("https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases/latest")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((rel) => {
-          if (!rel || !rel.tag_name) return;
+      // Automatic OS & architecture detection + cached live GitHub Releases sync
+      const fmtMb = (b) => `${(b / 1048576).toFixed(1)} MB`;
+      const PLATFORMS = {
+        "win-x64": {
+          label: "Windows (x64)",
+          instLabel: "Windows Installer (x64)",
+          portLabel: "Portable EXE",
+          instRe: /BloomStudio-Setup-x86_64\.exe$/i,
+          portRe: /Bloom-Studio-windows-x86_64\.exe$/i,
+        },
+        "win-arm64": {
+          label: "Windows (ARM64)",
+          instLabel: "Windows Installer (ARM64)",
+          portLabel: "Portable EXE",
+          instRe: /BloomStudio-Setup-arm64\.exe$/i,
+          portRe: /Bloom-Studio-windows-arm64\.exe$/i,
+        },
+        "linux-x64": {
+          label: "Linux (x86_64)",
+          instLabel: "Linux .deb (amd64)",
+          portLabel: "Linux .tar.gz",
+          instRe: /_amd64\.deb$/i,
+          portRe: /linux-x86_64\.tar\.gz$/i,
+        },
+        "linux-arm64": {
+          label: "Linux (ARM64)",
+          instLabel: "Linux .deb (arm64)",
+          portLabel: "Linux .tar.gz",
+          instRe: /_arm64\.deb$/i,
+          portRe: /linux-arm64\.tar\.gz$/i,
+        },
+        "mac-arm64": {
+          label: "macOS (Apple Silicon)",
+          instLabel: "macOS .dmg (ARM64)",
+          portLabel: "macOS .tar.gz",
+          instRe: /macOS-arm64\.dmg$/i,
+          portRe: /macos-arm64\.tar\.gz$/i,
+        },
+      };
+
+      async function detectPlatform() {
+        let ua = (navigator.userAgent || "").toLowerCase();
+        let arch = "";
+        let plat = "";
+        try {
+          if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+            const hi = await navigator.userAgentData.getHighEntropyValues(["architecture", "platform"]);
+            arch = (hi.architecture || "").toLowerCase();
+            plat = (hi.platform || "").toLowerCase();
+          }
+        } catch {}
+        const isArm = /arm|aarch64/.test(arch) || /aarch64|arm64/.test(ua);
+        if (plat.includes("mac") || ua.includes("mac os")) return "mac-arm64";
+        if (plat.includes("linux") || (ua.includes("linux") && !ua.includes("android"))) {
+          return isArm ? "linux-arm64" : "linux-x64";
+        }
+        return isArm ? "win-arm64" : "win-x64";
+      }
+
+      async function fetchJsonCached(key, url, ttlMs) {
+        try {
+          const raw = sessionStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Date.now() - parsed.t < ttlMs) return parsed.d;
+          }
+        } catch {}
+        const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
+        if (!res.ok) return null;
+        const data = await res.json();
+        try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data })); } catch {}
+        return data;
+      }
+
+      function applyRelease(platKey, rel) {
+        const meta = PLATFORMS[platKey] || PLATFORMS["win-x64"];
+        const hint = document.getElementById("detectedHint");
+        if (hint) hint.textContent = `Detected: ${meta.label}`;
+        document.querySelectorAll(`tr[data-plat="${platKey}"]`).forEach((row) => {
+          row.style.background = "rgba(52, 211, 153, 0.05)";
+          const tag = row.querySelector(".plat-tag");
+          if (tag) tag.style.display = "inline-block";
+        });
+
+        const setupBtn = document.getElementById("setupBtn");
+        const portBtn = document.getElementById("portableBtn");
+        setupBtn.textContent = `Download ${meta.instLabel}`;
+        portBtn.textContent = meta.portLabel;
+
+        const assets = (rel && Array.isArray(rel.assets)) ? rel.assets : [];
+        if (rel && rel.tag_name) {
           document.getElementById("navVer").textContent = rel.tag_name;
           document.getElementById("dlVer").textContent = rel.tag_name;
-          const assets = Array.isArray(rel.assets) ? rel.assets : [];
-          const setup = assets.find((a) => /setup-x86_64\.exe$/i.test(a.name || ""));
-          const port = assets.find((a) => /windows-x86_64\.exe$/i.test(a.name || ""));
-          if (setup && setup.browser_download_url) {
-            const btn = document.getElementById("setupBtn");
-            btn.href = setup.browser_download_url;
-            btn.textContent = `Download ${rel.tag_name} Installer (${(setup.size / 1048576).toFixed(1)} MB)`;
+        }
+
+        // Update every table row with exact filenames & live sizes
+        Object.entries(PLATFORMS).forEach(([k, p]) => {
+          const inst = assets.find((a) => p.instRe.test(a.name || ""));
+          const port = assets.find((a) => p.portRe.test(a.name || ""));
+          const instEl = document.getElementById(`dl-${k}-inst`);
+          const portEl = document.getElementById(`dl-${k}-port`);
+          if (inst && instEl && inst.browser_download_url) {
+            instEl.href = inst.browser_download_url;
+            instEl.textContent = `${inst.name} (${fmtMb(inst.size || 0)})`;
           }
-          if (port && port.browser_download_url) {
-            const pb = document.getElementById("portableBtn");
-            pb.href = port.browser_download_url;
-            pb.textContent = `Portable (${(port.size / 1048576).toFixed(1)} MB)`;
+          if (port && portEl && port.browser_download_url) {
+            portEl.href = port.browser_download_url;
+            portEl.textContent = `${port.name} (${fmtMb(port.size || 0)})`;
           }
-        }).catch(() => {});
+        });
+
+        // Update primary hero CTAs to match visitor OS/architecture
+        const pInst = assets.find((a) => meta.instRe.test(a.name || ""));
+        const pPort = assets.find((a) => meta.portRe.test(a.name || ""));
+        const verTag = (rel && rel.tag_name) ? `${rel.tag_name} ` : "";
+        if (pInst && pInst.browser_download_url) {
+          setupBtn.href = pInst.browser_download_url;
+          setupBtn.textContent = `Download ${verTag}${meta.instLabel} (${fmtMb(pInst.size || 0)})`;
+        } else {
+          const fallbackInst = document.getElementById(`dl-${platKey}-inst`);
+          if (fallbackInst) setupBtn.href = fallbackInst.href;
+        }
+        if (pPort && pPort.browser_download_url) {
+          portBtn.href = pPort.browser_download_url;
+          portBtn.textContent = `${meta.portLabel} (${fmtMb(pPort.size || 0)})`;
+        } else {
+          const fallbackPort = document.getElementById(`dl-${platKey}-port`);
+          if (fallbackPort) portBtn.href = fallbackPort.href;
+        }
+      }
+
+      detectPlatform().then(async (platKey) => {
+        applyRelease(platKey, null);
+        const rel = await fetchJsonCached(
+          "bloom_latest_rel",
+          "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases/latest",
+          10 * 60 * 1000
+        ).catch(() => null);
+        if (rel) applyRelease(platKey, rel);
+
+        const cosmic = await fetchJsonCached(
+          "bloom_cosmic_rel",
+          "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases/tags/cosmic-pack-v1",
+          30 * 60 * 1000
+        ).catch(() => null);
+        if (cosmic && Array.isArray(cosmic.assets)) {
+          const parts = ["1k", "2k", "4k"]
+            .map((t) => {
+              const a = cosmic.assets.find((x) => (x.name || "").toLowerCase() === `cosmic-${t}.bpk`);
+              return a ? `${t.toUpperCase()} (${fmtMb(a.size || 0)})` : null;
+            })
+            .filter(Boolean);
+          const el = document.getElementById("cosmicPacksMeta");
+          if (el && parts.length > 0) {
+            el.textContent = `In-app Encrypted Cosmic Packs: ${parts.join(" · ")} — zero-disk RAM playback inside Bloom Studio.`;
+          }
+        }
+      });
 
       // Sponsor / AdSense slots
       const cfg = window.BLOOM_ADS || { enabled: false };

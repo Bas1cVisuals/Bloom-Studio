@@ -83,8 +83,8 @@ No coding or build tools required — grab the latest installer for your device 
 | :--- | :--- | :--- | :--- |
 | **Windows 10 / 11** | `x86_64` *(Most PCs)* | [**`BloomStudio-Setup-x86_64.exe`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe) | [`Bloom-Studio-windows-x86_64.exe`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe) |
 | **Windows 11 on ARM** | `ARM64` *(Snapdragon X)* | [**`BloomStudio-Setup-arm64.exe`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-arm64.exe) | [`Bloom-Studio-windows-arm64.exe`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-arm64.exe) |
-| **Ubuntu / Debian** | `x86_64` | [**`boom-studio_2.1.0_amd64.deb`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/v2.1.0/boom-studio_2.1.0_amd64.deb) | [`boom-studio-linux-x86_64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-x86_64.tar.gz) |
-| **Linux ARM64 / Raspberry Pi** | `ARM64` | [**`boom-studio_2.1.0_arm64.deb`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/v2.1.0/boom-studio_2.1.0_arm64.deb) | [`boom-studio-linux-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-arm64.tar.gz) |
+| **Ubuntu / Debian** | `x86_64` | [**Latest `.deb` (`amd64`)**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest) | [`boom-studio-linux-x86_64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-x86_64.tar.gz) |
+| **Linux ARM64 / Raspberry Pi** | `ARM64` | [**Latest `.deb` (`arm64`)**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest) | [`boom-studio-linux-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-arm64.tar.gz) |
 | **macOS** | `ARM64` *(Apple Silicon)* | [**`BoomStudio-macOS-arm64.dmg`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BoomStudio-macOS-arm64.dmg) | [`boom-studio-macos-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-macos-arm64.tar.gz) |
 
 > **Windows SmartScreen:** New unsigned indie releases may show *"Windows protected your PC"* — click **More info → Run anyway**.
@@ -197,13 +197,15 @@ flowchart LR
 
 ## Roadmap
 
-### Shipped (`v2.1.0`)
-- [x] Native Rust engine (`~1.87 MB`) with Direct3D 11 + DirectComposition + Media Foundation
+### Shipped (`v2.2.0`)
+- [x] Native Rust engine (`~1.92 MB`) with Direct3D 11 + DirectComposition + Media Foundation
 - [x] Single-decode shared multi-monitor sync (`Sync All`)
 - [x] Bento Studio Dashboard + Adaptive Glow (Black & White themes) + Ceramic Bloom icon
 - [x] Drag-to-display multi-monitor assignment
+- [x] Encrypted in-app **Signature Cosmic Collection** (`1K / 2K / 4K` download picker, zero-disk RAM playback, non-removable)
 - [x] 3-tier wide-codec `480×270` thumbnail previews
-- [x] Flash-free open, instant hide-on-close, and automatic `trim_memory()`
+- [x] Flash-free open, instant hide-on-close, cache-busted WebView2 UI, and automatic `trim_memory()`
+- [x] Auto-detecting download website (`bloomstudio.bas1cvisuals.online`) synced live with GitHub Releases
 - [x] Cross-platform CI (`windows`, `linux-x64`, `linux-arm64`, `macos-arm64`) with `rust-cache` & `SHA256SUMS.txt`
 
 ### Planned Next

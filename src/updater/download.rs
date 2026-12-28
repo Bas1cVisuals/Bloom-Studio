@@ -8,7 +8,7 @@ use std::time::Duration;
 use ureq::{Agent, AgentBuilder, Resolver, Response};
 
 pub const MAX_MANIFEST_BYTES: u64 = 512 * 1024;
-pub const MAX_DOWNLOAD_BYTES: u64 = 128 * 1024 * 1024;
+pub const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_REDIRECTS: usize = 5;
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const READ_TIMEOUT: Duration = Duration::from_secs(30);

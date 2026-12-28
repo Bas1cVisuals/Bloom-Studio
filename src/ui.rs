@@ -260,9 +260,9 @@ impl UiWindow {
         };
 
         let app_url = if cfg!(any(target_os = "windows", target_os = "android")) {
-            "https://aurapaper.localhost/index.html"
+            concat!("https://aurapaper.localhost/index.html?v=", env!("CARGO_PKG_VERSION"))
         } else {
-            "aurapaper://localhost/index.html"
+            concat!("aurapaper://localhost/index.html?v=", env!("CARGO_PKG_VERSION"))
         };
 
         let builder = WebViewBuilder::with_web_context(&mut web_context)

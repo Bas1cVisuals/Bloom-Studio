@@ -1701,6 +1701,11 @@ fn main() {
                     if cancelled {
                         st.cosmic_state = crate::vault::CosmicPackState::Idle;
                     } else if let Some(msg) = error {
+                        log_line(&format!(
+                            "cosmic download failed ({}): {}",
+                            tier.as_str(),
+                            msg
+                        ));
                         st.cosmic_state = crate::vault::CosmicPackState::Error { message: msg };
                     } else {
                         st.cosmic_state = crate::vault::CosmicPackState::Idle;
