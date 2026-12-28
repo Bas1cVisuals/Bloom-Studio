@@ -25,7 +25,7 @@
 
 <p align="center">
   <strong>Your desktop, in bloom.</strong><br/>
-  A fast, calm, multi-monitor live &amp; static wallpaper engine powered by a <strong>~1.87 MB native Rust engine</strong> and an <strong>on-demand WebView2 Bento Studio UI</strong> that unloads completely when closed to the system tray.
+  A fast, calm, multi-monitor live &amp; static wallpaper engine powered by a <strong>~1.92 MB native Rust engine</strong> and an <strong>on-demand WebView2 Bento Studio UI</strong> that unloads completely when closed to the system tray.
 </p>
 
 <p align="center">
@@ -51,18 +51,18 @@
 
 ---
 
-## Coming Next — Offline Mathematical & Physics-Rendered Live Wallpapers
+## Signature Cosmic Collection — Shipped in `v2.2.0` (`© Bas1c Visuals`)
 
-> **No giant MP4 downloads. No cloud. No looping seams.**
+> **Download `1K`, `2K`, or `4K` directly inside Bloom Studio. Zero raw `.mp4` files written to disk.**
 
-In the next build, **Bloom Live Wallpaper Studio** introduces a new class of wallpapers built **100% offline using real-time mathematics and physics**:
+**Bloom Live Wallpaper Studio `v2.2.0`** ships with our encrypted **Signature Cosmic Collection** (`BLMPAK01`, SHA-256 CTR encrypted) — pick your quality tier right inside the app (`Cosmic | 1K | 2K | 4K`):
 
-- **Zero video files, infinite resolution:** Driven by equations, simulations, and procedural motion directly on your hardware — crisp on 1080p, 1440p, 4K, and ultrawide displays alike.
-- **Never repeats, never ends:** Real-time physical systems evolve continuously without visible loop cuts or compression artifacts.
-- **100% offline & ultra-light:** Runs locally inside Bloom's native engine with zero internet required and instant auto-pause when gaming, on battery, or locked.
-- **Original Bas1c Visuals creations:** Upcoming previews are showcased below in **low-res (`960×540`) watermarked form** — original 4K60 renders are **not** distributed in this repository.
+- **In-app download & hot-swap:** Switch between **`1K` (~26.4 MB)**, **`2K` (~70.4 MB)**, and **`4K` (~130.6 MB)** anytime from the Collection bar with live progress & cancel.
+- **Zero-disk RAM playback:** Decrypted strictly in memory via `SHCreateMemStream` → `MFCreateMFByteStreamOnStream` — no `.mp4` ever touches your drive.
+- **Protected & non-removable:** In-house wallpapers stay safely inside the app (marked `COSMIC · IN-HOUSE`) and cannot be accidentally deleted or relocated.
+- **Preview only on GitHub:** Below are **low-res (`960×540`) watermarked previews** — original 4K60 renders are **not** distributed in this repository.
 
-#### Signature Cosmic Collection — Preview Only (`© Bas1c Visuals`)
+#### Previews (`© Bas1c Visuals`)
 
 | | |
 | :---: | :---: |
@@ -102,13 +102,14 @@ Most desktop wallpaper engines bundle an entire browser (`150–400 MB`), keep h
 
 | What Matters | Typical Heavy Wallpaper Apps | Bloom Live Wallpaper Studio |
 | :--- | :--- | :--- |
-| **Binary / Download Size** | 100 – 400+ MB (bundled browser) | **~1.87 MB** native Rust executable |
+| **Binary / Download Size** | 100 – 400+ MB (bundled browser) | **~1.92 MB** native Rust executable |
 | **UI RAM While in Tray** | Persistent browser process 24/7 | **Destroyed on close** + auto `trim_memory()` |
 | **Multi-Monitor Video Sync** | 1 decoder per monitor | **1 shared decoder** across synced displays |
 | **Static Wallpapers** | Often keeps render loop alive | **0% GPU**, zero idle timers |
 | **Multi-Monitor Controls** | Nested dropdown menus | **Bento Display Cards + Drag-to-Display** |
+| **In-House Cosmic Packs** | Unprotected raw videos | **`1K / 2K / 4K` encrypted RAM-only vault** |
 | **Video Preview Codecs** | Fails silently on uncommon codecs | **3-tier pipeline** (MF + NV12 + optional `ffmpeg`) |
-| **Open / Close Latency** | White/black blank flash | **Flash-free reveal** & instant hide-on-close |
+| **Open / Close Latency** | White/black blank flash | **Flash-free reveal** & cache-busted WebView2 UI |
 | **Release Integrity** | Plain unsigned downloads | **`SHA256SUMS.txt`** + Ed25519 updater architecture |
 
 ---
@@ -135,6 +136,13 @@ Generates crisp `480×270` cached JPEG previews atomically using a 3-tier chain:
 2. **Pure-Rust `NV12` → `RGBA`** software conversion fallback.
 3. **Optional system `ffmpeg` fallback** (if installed on `PATH` — never bundled) for MKV, ProRes, 10-bit codecs, FLV, and animated WebP/GIF.
 
+### Quick Start Instructions
+1. **Install & Launch** — Grab the installer or portable binary above (or visit the [auto-detecting website](https://bloomstudio.bas1cvisuals.online/) to get the right build for your OS & CPU automatically).
+2. **Add Your Media** — Click **`+ Add Media`** or drag-and-drop any `MP4`, `WebM`, `MKV`, `MOV`, `PNG`, `JPG`, or `WebP` file straight into Bloom Studio.
+3. **Download Cosmic Packs (`1K / 2K / 4K`)** — In the Collection bar, click **`1K`**, **`2K`**, or **`4K`** next to `Cosmic`. Bloom downloads the encrypted `BLMPAK01` vault, verifies it, and unlocks all 8 `COSMIC · IN-HOUSE` live wallpapers with zero-disk RAM playback.
+4. **Assign Across Monitors** — Toggle **`Sync All`** for frame-locked 1-decoder playback, or turn it off and **drag any wallpaper card directly onto Display 1 or Display 2**.
+5. **Close to Tray** — Closing the Studio window destroys WebView2 and calls `trim_memory()`, leaving only the lightweight native engine running.
+
 ### Keyboard Shortcuts
 | Shortcut | Action |
 | :--- | :--- |
@@ -152,22 +160,24 @@ Bloom splits work into **two clean layers** so you get native speed *and* a mode
 
 ```mermaid
 flowchart LR
-    subgraph Engine ["Always-On Native Rust Engine (~1.87 MB)"]
+    subgraph Engine ["Always-On Native Rust Engine (~1.92 MB)"]
         MF["Media Foundation + D3D11 + DirectComposition"]
+        Vault["Encrypted Cosmic Vault (BLMPAK01 → RAM Stream)"]
         Tray["System Tray, Hot-Plug & Auto-Pause Watcher"]
         Thumb["3-Tier Wide-Codec Thumbnail Pipeline"]
         Upd["Signed Ed25519 / SHA-256 Updater"]
     end
 
     subgraph UI ["On-Demand Studio UI (Closed = Destroyed)"]
-        WV["OS WebView2 (via wry) — Bento HTML / CSS / JS"]
+        WV["OS WebView2 (via wry) — Cache-Busted Bento UI"]
     end
 
+    Vault --> MF
     WV <-->|"Strict origin-checked IPC"| Engine
 ```
 
 - **Engine (100% Rust):** Always handles live video decoding (Direct3D 11 + DirectComposition + Media Foundation, supporting classic `WorkerW` and **Windows 11 24H2+ `Progman`** layering), static wallpapers, auto-pause watchers, thumbnails, and the system tray.
-- **Studio UI (On-Demand OS WebView2 via `wry`):** Uses the WebView2 runtime built into Windows (no Electron, no bundled browser). **Created only when opened; destroyed immediately on close** with `Cache-Control: no-store` so upgrades always display the latest UI & icon.
+- **Studio UI (On-Demand OS WebView2 via `wry`):** Uses the WebView2 runtime built into Windows (no Electron, no bundled browser). **Created only when opened; destroyed immediately on close** with `Cache-Control: no-store` and `?v=<version>` cache-busting so upgrades always display the latest UI & icon.
 
 ---
 
@@ -191,7 +201,7 @@ flowchart LR
 1. **The Early Spark (`Aura Paper`):** Proved native Rust + Direct3D 11 + DirectComposition + Media Foundation live wallpapers could run with an on-demand UI that unloads on close.
 2. **The Performance Push (`Boom Studio` — `v1.0` to `v1.1`):** Separated into a clean standalone project with 3-tier wide-codec previews, flash-free launch / instant close, auto `trim_memory()`, real installers, and the **Single-Decode Shared Multi-Monitor Engine**.
 3. **Finding the Soul (`Bloom Studio` — `v2.0` to `v2.1`):** Evolved from *Boom* to **Bloom** — evoking light, depth, and calm motion — paired with the **Sculpted Ceramic Bloom icon**, **Adaptive Glow** over Black & White, and the **Bento Studio Dashboard** with **drag-to-display** multi-monitor control.
-4. **Living Math & Physics (Next Build):** Going beyond video loops altogether — introducing **fully offline, mathematical & physics-rendered live wallpapers** crafted by **Bas1c Visuals** that evolve endlessly in real time at any screen resolution without massive video files or cloud dependencies.
+4. **Encrypted Cosmic Vault & Automation (`v2.2.0` — Shipped):** Added the **Signature Cosmic Collection** with in-app **`1K / 2K / 4K`** downloads, SHA-256 CTR encryption (`BLMPAK01`), zero-disk RAM playback (`SHCreateMemStream`), non-removable in-house protection, cache-busted WebView2 UI, download error logging, and an **auto-detecting website** synced live with GitHub Releases.
 
 ---
 
@@ -209,7 +219,7 @@ flowchart LR
 - [x] Cross-platform CI (`windows`, `linux-x64`, `linux-arm64`, `macos-arm64`) with `rust-cache` & `SHA256SUMS.txt`
 
 ### Planned Next
-- [ ] **Offline mathematical & physics-rendered live wallpapers** *(original Bas1c Visuals collection — zero video loops, infinite resolution, 100% offline)*
+- [ ] **Real-time procedural / shader-rendered live wallpapers** *(infinite resolution, zero video files, 100% offline)*
 - [ ] **Event-driven per-monitor fullscreen pause** (`SetWinEventHook`) for instant Game Mode response
 - [ ] **Scenes / Profiles** (1-click switching between *Focus*, *Gaming*, *Night* from UI & tray)
 - [ ] **Playlists & time-of-day switching** (auto-follow Windows Light/Dark mode)
@@ -264,7 +274,7 @@ cargo build --release
 
 ## Quick FAQ
 
-- **Does Bloom Studio use Electron?** No. It is a native Rust binary (`~1.87 MB`). It uses the OS's built-in WebView2 only while the Studio window is open and destroys it when closed to the tray.
+- **Does Bloom Studio use Electron?** No. It is a native Rust binary (`~1.92 MB`). It uses the OS's built-in WebView2 only while the Studio window is open and destroys it when closed to the tray.
 - **Why does memory look higher while a 4K live video plays?** A single uncompressed 4K frame is ~33 MB. Media Foundation's decode queue plus swapchain buffers hold active frames while playing; pausing, using static wallpapers, enabling **Sync All** (shared decoder), or closing the window trims memory immediately.
 - **Does it hurt gaming FPS?** No — **Auto-pause on fullscreen apps** is enabled by default.
 - **Do I need FFmpeg?** No. Windows Media Foundation handles common formats out of the box; if `ffmpeg` is already on your `PATH`, Bloom quietly uses it as a fallback for exotic preview codecs.
