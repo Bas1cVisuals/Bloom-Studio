@@ -1,6 +1,6 @@
 use crate::config::AppConfig;
 use crate::ui::AppEvent;
-use crate::updater::download::{resolve_redirect_url, validate_release_url, EndpointRole, CONNECT_TIMEOUT, MAX_REDIRECTS, READ_TIMEOUT};
+use crate::updater::download::{build_agent, resolve_redirect_url, validate_release_url, EndpointRole, MAX_REDIRECTS};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -159,11 +159,7 @@ fn download_cosmic_vault(
     let part_path = dest_dir.join("cosmic.bpk.part");
     let _ = std::fs::remove_file(&part_path);
 
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(CONNECT_TIMEOUT)
-        .timeout_read(READ_TIMEOUT)
-        .redirects(0)
-        .build();
+    let agent = build_agent()?;
 
     let mut current = tier.download_url();
     validate_release_url(&current, EndpointRole::Asset, false)?;

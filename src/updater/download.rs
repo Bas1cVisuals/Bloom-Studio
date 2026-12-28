@@ -4,6 +4,7 @@ use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 use ureq::{Agent, AgentBuilder, Resolver, Response};
 
@@ -191,18 +192,21 @@ impl Resolver for SafePublicResolver {
     }
 }
 
-fn build_agent() -> Agent {
-    AgentBuilder::new()
+pub fn build_agent() -> Result<Agent, String> {
+    let tls = native_tls::TlsConnector::new()
+        .map_err(|e| format!("Failed to initialize system TLS: {e}"))?;
+    Ok(AgentBuilder::new()
         .redirects(0)
         .timeout_connect(CONNECT_TIMEOUT)
         .timeout_read(READ_TIMEOUT)
+        .tls_connector(Arc::new(tls))
         .resolver(SafePublicResolver)
-        .build()
+        .build())
 }
 
 fn get_following_validated_redirects(url: &str, role: EndpointRole) -> Result<Response, String> {
     validate_release_url(url, role, false)?;
-    let agent = build_agent();
+    let agent = build_agent()?;
     let mut current = url.to_string();
 
     for hop in 0..=MAX_REDIRECTS {
