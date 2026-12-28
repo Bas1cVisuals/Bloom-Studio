@@ -123,9 +123,9 @@
         </div>
 
         <a id="payBtn" href="upi://pay?pa=riteshbera@kotakbank&amp;pn=Ritesh%20Bera&amp;am=100&amp;cu=INR&amp;tn=Bloom%20Studio" class="btn btn-pay">⚡ Open UPI App &amp; Pay</a>
-        <button type="button" id="qrToggle" class="btn">Hide QR Code</button>
+        <button type="button" id="qrToggle" class="btn">Show QR Code</button>
 
-        <div class="qr-wrap" id="qrWrap">
+        <div class="qr-wrap" id="qrWrap" hidden>
           <img id="qrImg" alt="UPI QR code for riteshbera@kotakbank" />
           <div class="qr-cap">Scan with GPay, PhonePe, Paytm, or any UPI app</div>
         </div>
@@ -181,7 +181,7 @@
       const payBtn = document.getElementById("payBtn");
       const qrImg = document.getElementById("qrImg");
       const qrWrap = document.getElementById("qrWrap");
-      const qrToggle = document.getElementById("upiQrToggle") || document.getElementById("qrToggle");
+      const qrToggle = document.getElementById("qrToggle");
       const copyBtn = document.getElementById("copyBtn");
 
       function sync() {
@@ -189,7 +189,9 @@
         const uri = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&am=${a}&cu=INR&tn=${encodeURIComponent("Bloom Studio")}`;
         bigAmt.textContent = `₹${a}`;
         payBtn.href = uri;
-        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(uri)}`;
+        if (!qrWrap.hasAttribute("hidden")) {
+          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(uri)}`;
+        }
       }
 
       document.querySelectorAll(".amt").forEach((b) => {
@@ -213,8 +215,12 @@
 
       qrToggle.addEventListener("click", () => {
         const hidden = qrWrap.hasAttribute("hidden");
-        if (hidden) qrWrap.removeAttribute("hidden");
-        else qrWrap.setAttribute("hidden", "");
+        if (hidden) {
+          qrWrap.removeAttribute("hidden");
+          sync();
+        } else {
+          qrWrap.setAttribute("hidden", "");
+        }
         qrToggle.textContent = hidden ? "Hide QR Code" : "Show QR Code";
       });
 
