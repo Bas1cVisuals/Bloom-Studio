@@ -30,6 +30,7 @@
 
 <p align="center">
   <a href="https://bloomstudio.bas1cvisuals.online/"><strong>Website</strong></a> ·
+  <a href="#coming-soon-bloom-studio-v30"><strong>v3.0 Preview</strong></a> ·
   <a href="#download--install"><strong>Download</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#how-it-works"><strong>Architecture</strong></a> ·
@@ -40,7 +41,58 @@
 
 ---
 
-## Preview
+## Coming Soon: Bloom Studio v3.0
+
+> **Status:** Running locally on my machine right now and almost ready — I'm doing one more round of real-world polish before tagging `v3.0.0` and pushing the installers + auto-update. Until then, **`v2.2.2`** remains the live downloadable build below.
+
+I'm going to be blunt about why there's a big `v3.0` overhaul in the first place: **`v2.2.x` worked, but living with it every day surfaced a bunch of genuinely annoying flaws.** Instead of stacking patches on top of a clunky UI, I tore the interface and parts of the state layer down and rebuilt them properly.
+
+### What Actually Bugged Me in `v2.2.x` (and What's Fixed in `v3.0`)
+
+- **Switching wallpapers felt sluggish and flickery.** Every click was running a synchronous `sync_all()` disk write straight on the UI thread, tearing down and rebuilding the entire wallpaper grid and monitor strip, re-fetching vault thumbnails with `no-store`, and even firing `trim_memory()` *while the Studio window was still open* (causing micro-stutter from paging).
+  - **Fixed in `v3.0`:** Config saves now run on a coalescing background atomic writer thread (`flush_async_saves()` on exit/close/restart), thumbnails cache privately for an hour (`max-age=3600`), grid/monitor updates diff `.active` states in place with zero teardown, clicks and shortcuts (`Space` / `M` / `G`) feel instant with 0 ms optimistic updates, and `trim_memory()` waits until you actually close the window to tray (or press **Trim RAM** yourself).
+- **The UI felt boxed-in and noisy.** Too many wireframe borders, harsh native gray Windows scrollbars with arrow buttons, mismatched corner radii, and backdrop blurs that didn't earn their GPU cost.
+  - **Fixed in `v3.0`:** Rebuilt from scratch as a **Zero-Stroke tonal UI** — no strokes, no CSS blurs at all. Depth comes purely from layered Obsidian (`#08080a` / `#111115` / `#18181e`) and Ceramic (`#f3f3f6` / `#ffffff` / `#e9e9ef`) surfaces with concentric corners (`24 → 20 → 14 → 10 → pill`), custom thin floating scrollbars, bespoke inline SVG icons, cleaner slider/dropdown controls, sleek `Cosmic` sparkle pills, and a subtle floating toast notification bar.
+- **Theme switching looked muddy & accents felt slapped on.** Flipping between Dark and Light washed through gray, and the Monochrome swatch looked awkward.
+  - **Fixed in `v3.0`:** Added 5 harmonized accents (**Teal**, **Mono**, **Indigo**, **Amber**, **Rose**) in a recessed pill swatch tray that tints toggles, dots, tier pills, and active rings together — plus an instant `theme-swap` class so Dark ↔ Light switches crisply with zero muddy fade.
+- **First launch took control away from you.** Opening a fresh install auto-applied a Cosmic wallpaper you never asked for, and `should_start_minimized()` could hide the app straight into the tray before you ever finished setup.
+  - **Fixed in `v3.0`:** Removed both auto-apply paths (startup vault load and post-download). On a fresh install, Studio opens cleanly, waits for you to pick something, and won't start minimized until onboarding is actually completed.
+- **Onboarding had real bugs, not just rough looks.** During transitions views stacked/clipped vertically, the active pill in Dark mode rendered dark-on-dark, strict CSP rules (`style-src 'self'`) hid the accent dots because of inline `style=` attributes, and an invisible panel on view 1 could actually swallow clicks right on **Start Setup**.
+  - **Fixed in `v3.0`:** Locked the onboarding stage (`position: absolute; inset: 0`), removed every single inline `style=` attribute from `index.html`, fixed the Dark-mode pill specificity bug, and enforced `visibility: hidden` + `pointer-events: none` on inactive views/modals with zero `rAF` delay so every control responds on frame 0.
+- **Little reliability cuts that add up.** Startup entries now verify the target `.exe` still exists, partial Cosmic downloads clean themselves up on failure, config loading strips stray UTF-8 BOMs, empty libraries cleanly hide the hero/filter bar instead of clipping, and **Settings → Optimize memory → Trim RAM** gives you manual control.
+
+### What Didn't Change
+
+Still a **`1.94 MB` pure Rust binary** (no Electron, no bundled browser, ~`19.4 MB` idle when open without video), still uses the OS WebView2 only while the Studio window is open, still destroys it on close, and still keeps all 8 Cosmic packs encrypted in-memory with zero raw `.mp4` files written to disk.
+
+### Current `v3.0` Build Screenshots
+
+<sub>Captured directly from the local `v3.0.0.0` Windows build (`1.94 MB`). Cosmic previews keep their baked-in `GENERATED BY BAS1C VISUALS · PREVIEW ONLY` watermarks.</sub>
+
+#### First-Run Onboarding (Rebuilt & Click-Bug Fixed)
+
+| | |
+| :---: | :---: |
+| <img src=".github/assets/v3-preview/01-onboarding-intro.jpg" alt="Bloom Studio v3.0 — Dark Mode Onboarding Intro" width="100%" /><br/><sub>**Dark Mode Intro (Teal)** — Centered pill dots, clean Ceramic Bloom icon, and instant **Start Setup** response.</sub> | <img src=".github/assets/v3-preview/03-onboarding-intro-light.jpg" alt="Bloom Studio v3.0 — Light Mode Onboarding Intro" width="100%" /><br/><sub>**Light Mode Intro (Indigo)** — Crisp Ceramic surface with zero borders and balanced intro copy.</sub> |
+| <img src=".github/assets/v3-preview/02-onboarding-appearance-dark.jpg" alt="Bloom Studio v3.0 — Onboarding Appearance Picker" width="100%" /><br/><sub>**Appearance Step** — Split-pill nav, Dark/Light cards, 5 CSP-safe accent swatches, and live mini studio preview.</sub> | <img src=".github/assets/v3-preview/04-onboarding-autopilot.jpg" alt="Bloom Studio v3.0 — Onboarding Autopilot Presets" width="100%" /><br/><sub>**Autopilot Step** — One-click **Balanced / Ultra-Low / Always Live** presets plus launch-minimized toggle.</sub> |
+
+#### Zero-Stroke Studio Dashboard (Dark & Light)
+
+| | |
+| :---: | :---: |
+| <img src=".github/assets/v3-preview/05-studio-dark.jpg" alt="Bloom Studio v3.0 — Zero-Stroke Dark Studio" width="100%" /><br/><sub>**Dark + Teal (Per-Display)** — Display 1 running *Emerald Veil*, Display 2 running *Crimson Supernova*, `Sync All` off, and sleek `Cosmic` sparkle badges.</sub> | <img src=".github/assets/v3-preview/06-studio-light.jpg" alt="Bloom Studio v3.0 — Zero-Stroke Light Studio" width="100%" /><br/><sub>**Light + Indigo (Synced)** — Pure white tonal cards over `#f3f3f6`, `Sync All: On` (1 shared decoder), zero wireframe strokes.</sub> |
+
+#### Settings Sheet (Dark & Light)
+
+| | |
+| :---: | :---: |
+| <img src=".github/assets/v3-preview/07-settings-dark.jpg" alt="Bloom Studio v3.0 — Settings Sheet Dark" width="100%" /><br/><sub>**Settings · Dark + Teal** — Thin floating scrollbar (no Windows arrows), recessed pill swatch tray, and harmonized toggles.</sub> | <img src=".github/assets/v3-preview/08-settings-light.jpg" alt="Bloom Studio v3.0 — Settings Sheet Light" width="100%" /><br/><sub>**Settings · Light + Rose** — Clean tonal sheet over softly dimmed backdrop with **Replay Setup** and **Trim RAM**.</sub> |
+
+> **When does `v3.0.0` go live?** Soon — I'm testing it daily, tightening a few final polish items, and then I'll tag the release, ship Windows/Linux/macOS builds, and update the website. If there's anything you want tweaked or fixed before `v3.0.0` locks, drop a note in [Discussions](https://github.com/Bas1cVisuals/Bloom-Studio/discussions)!
+
+---
+
+## Preview (`v2.2.x` — Current Live Release)
 
 <p align="center">
   <img src=".github/assets/preview.jpg" alt="Bloom Live Wallpaper Studio — Bento Dashboard Preview" width="100%" />
@@ -177,7 +229,7 @@ flowchart LR
 ```
 
 - **Engine (100% Rust):** Always handles live video decoding (Direct3D 11 + DirectComposition + Media Foundation, supporting classic `WorkerW` and **Windows 11 24H2+ `Progman`** layering), static wallpapers, auto-pause watchers, thumbnails, and the system tray.
-- **Studio UI (On-Demand OS WebView2 via `wry`):** Uses the WebView2 runtime built into Windows (no Electron, no bundled browser). **Created only when opened; destroyed immediately on close** with `Cache-Control: no-store` and `?v=<version>` cache-busting so upgrades always display the latest UI & icon.
+- **Studio UI (On-Demand OS WebView2 via `wry`):** Uses the WebView2 runtime built into Windows (no Electron, no bundled browser). **Created only when opened; destroyed immediately on close** with `?v=<version>` cache-busting and cached preview thumbnails so upgrades always display the latest UI and switching stays instant.
 
 ---
 
@@ -201,21 +253,23 @@ flowchart LR
 1. **The Early Spark (`Aura Paper`):** Proved native Rust + Direct3D 11 + DirectComposition + Media Foundation live wallpapers could run with an on-demand UI that unloads on close.
 2. **The Performance Push (`Boom Studio` — `v1.0` to `v1.1`):** Separated into a clean standalone project with 3-tier wide-codec previews, flash-free launch / instant close, auto `trim_memory()`, real installers, and the **Single-Decode Shared Multi-Monitor Engine**.
 3. **Finding the Soul (`Bloom Studio` — `v2.0` to `v2.1`):** Evolved from *Boom* to **Bloom** — evoking light, depth, and calm motion — paired with the **Sculpted Ceramic Bloom icon**, **Adaptive Glow** over Black & White, and the **Bento Studio Dashboard** with **drag-to-display** multi-monitor control.
-4. **Encrypted Cosmic Vault & Automation (`v2.2.0` — Shipped):** Added the **Signature Cosmic Collection** with in-app **`1K / 2K / 4K`** downloads, SHA-256 CTR encryption (`BLMPAK01`), zero-disk RAM playback (`SHCreateMemStream`), non-removable in-house protection, cache-busted WebView2 UI, download error logging, and an **auto-detecting website** synced live with GitHub Releases.
+4. **Encrypted Cosmic Vault & Automation (`v2.2.0` – `v2.2.2`):** Added the **Signature Cosmic Collection** with in-app **`1K / 2K / 4K`** downloads, SHA-256 CTR encryption (`BLMPAK01`), per-tier offline caching, RAM-only playback (`SHCreateMemStream`), live GitHub Releases auto-updater (`SHA256SUMS.txt`), and the interactive website.
+5. **Zero-Stroke Overhaul (`v3.0.0` — In Progress Locally):** Rebuilt the entire UI on a **borderless tonal surface system** with concentric corners, **bespoke inline SVG icons**, 5 harmonized accents (`Teal`, `Mono`, `Indigo`, `Amber`, `Rose`), a **coalescing async config writer**, **0 ms optimistic switching**, **zero-teardown DOM diffing**, cached thumbnails, a **rebuilt locked-stage onboarding flow**, and **no auto-applied wallpaper on launch**.
 
 ---
 
 ## Roadmap
 
-### Shipped (`v2.2.0` + `main` fixes)
+### Shipped (`v2.2.2` live + `v3.0.0` staged locally)
 - [x] Native Rust engine (`1.94 MB` Windows x64) with Direct3D 11 + DirectComposition + Media Foundation
 - [x] Single-decode shared multi-monitor sync (`Sync All`) + drag-to-display assignment
-- [x] Bento Studio Dashboard + Adaptive Glow (Black & White themes) + Ceramic Bloom icon
+- [x] **Zero-Stroke Tonal UI** (`v3.0.0` local) — borderless surfaces, concentric corners, custom SVG icons, floating toast, and 5 accent presets
+- [x] **Async config writer & 0 ms optimistic UI** (`v3.0.0` local) — zero-teardown DOM diffing, cached vault thumbnails, and no active-UI `trim_memory()` stutter
+- [x] **Rebuilt Onboarding & user control** (`v3.0.0` local) — locked-stage cross-fade with live mood preview, never auto-applies wallpaper or hides to tray before setup completes
 - [x] Encrypted **Signature Cosmic Collection** (`1K / 2K / 4K` with **per-tier offline cache** and RAM-only playback)
-- [x] System TLS (`native-tls` / Schannel) wired into `ureq` for reliable HTTPS downloads
+- [x] System TLS (`native-tls` / Schannel) + live GitHub Releases auto-updater with `SHA256SUMS.txt`
 - [x] 3-tier wide-codec `480×270` thumbnail previews
-- [x] Flash-free open, instant hide-on-close, cache-busted WebView2 UI, and automatic `trim_memory()`
-- [x] Auto-detecting download website (`bloomstudio.bas1cvisuals.online`) synced live with GitHub Releases
+- [x] Interactive zero-stroke website (`bloomstudio.bas1cvisuals.online`) synced live with GitHub Releases
 - [x] Cross-platform CI (`windows`, `linux-x64`, `linux-arm64`, `macos-arm64`) with `rust-cache` & `SHA256SUMS.txt`
 
 ### Known Limitations (No Sugarcoating)
@@ -223,7 +277,6 @@ flowchart LR
 - **macOS live video:** Static wallpapers work natively; live video playback is not yet implemented on macOS.
 - **Linux live video:** Delegates playback to `mpvpaper` (Wayland) or `mpv` (X11), which must be installed separately.
 - **4K live video RAM:** One uncompressed 4K frame is ~33 MB, so Media Foundation's active decode queue still uses real VRAM/RAM during playback — closing the UI and using **Sync All** keeps overhead as low as the OS allows.
-- **`v2.2.0` tag note:** Critical HTTPS TLS, cache-busting, and per-tier caching fixes landed on `main` right after `v2.2.0` was tagged — **`v2.2.1`** is needed so the downloadable GitHub installers include them.
 
 ### Planned Next
 - [ ] **Real-time procedural / shader-rendered live wallpapers** *(infinite resolution, zero video files, 100% offline)*
