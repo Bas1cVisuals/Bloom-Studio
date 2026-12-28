@@ -133,6 +133,13 @@ pub fn validate_release_url(
         return Ok(());
     }
 
+    if host_lower == "api.github.com"
+        && matches!(role, EndpointRole::Manifest)
+        && path_only == "/repos/Bas1cVisuals/Bloom-Studio/releases/latest"
+    {
+        return Ok(());
+    }
+
     let is_github_cdn = host_lower == "objects.githubusercontent.com"
         || host_lower == "release-assets.githubusercontent.com"
         || host_lower == "github-releases.githubusercontent.com";
