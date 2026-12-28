@@ -755,6 +755,7 @@ impl EngineState {
             },
             crate::vault::UiCosmicInfo {
                 installed_tier: crate::vault::installed_cosmic_tier(),
+                cached_tiers: crate::vault::cached_cosmic_tiers(),
                 state: self.cosmic_state.clone(),
             },
         )
@@ -1662,6 +1663,30 @@ fn main() {
                         return;
                     }
                     if crate::vault::installed_cosmic_tier() == Some(tier) {
+                        return;
+                    }
+                    // Instant offline switch when this tier is already cached locally
+                    if crate::vault::is_tier_cached(tier) {
+                        crate::vault::write_installed_tier_marker(tier);
+                        st.cosmic_state = crate::vault::CosmicPackState::Idle;
+                        log_line(&format!(
+                            "cosmic vault switched offline to cached tier: {}",
+                            tier.as_str()
+                        ));
+                        let active_is_vault = st
+                            .config
+                            .active_wallpaper_id
+                            .as_deref()
+                            .and_then(|id| st.config.find_wallpaper(id))
+                            .is_some_and(|w| crate::vault::is_vault_path(&w.path));
+                        if active_is_vault {
+                            st.players.clear();
+                            st.apply_all_configured(&tray);
+                            trim_memory();
+                        }
+                        if let Some(ui) = &ui_window {
+                            ui.push_state(&st.ui_payload());
+                        }
                         return;
                     }
                     let cancel = Arc::new(AtomicBool::new(false));

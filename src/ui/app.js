@@ -794,17 +794,21 @@
   }
 
   function renderCosmicTier() {
-    const info = state.cosmic || { installed_tier: null, state: { status: "idle" } };
+    const info = state.cosmic || { installed_tier: null, cached_tiers: [], state: { status: "idle" } };
+    const cached = Array.isArray(info.cached_tiers) ? info.cached_tiers : [];
     const st = info.state || { status: "idle" };
     const busy = st.status === "downloading";
 
     document.querySelectorAll(".tier-btn[data-tier]").forEach((btn) => {
       const t = btn.dataset.tier;
       const isInstalled = info.installed_tier === t;
+      const isCached = cached.includes(t);
       btn.classList.toggle("active", isInstalled && !busy);
       btn.disabled = busy;
       btn.title = isInstalled
-        ? `Cosmic ${t.toUpperCase()} is already installed and active`
+        ? `Cosmic ${t.toUpperCase()} is active`
+        : isCached
+        ? `Switch to Cosmic ${t.toUpperCase()} (cached offline — instant)`
         : `Download Cosmic ${t.toUpperCase()} pack`;
     });
 

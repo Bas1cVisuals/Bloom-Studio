@@ -591,6 +591,7 @@ mod tests {
             updater,
             crate::vault::UiCosmicInfo {
                 installed_tier: None,
+                cached_tiers: Vec::new(),
                 state: crate::vault::CosmicPackState::Idle,
             },
         );

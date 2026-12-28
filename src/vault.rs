@@ -78,20 +78,48 @@ pub enum CosmicPackState {
 #[derive(Debug, Clone, Serialize)]
 pub struct UiCosmicInfo {
     pub installed_tier: Option<CosmicTier>,
+    pub cached_tiers: Vec<CosmicTier>,
     pub state: CosmicPackState,
 }
 
-pub fn installed_cosmic_tier() -> Option<CosmicTier> {
+pub fn tier_vault_path(tier: CosmicTier) -> PathBuf {
+    AppConfig::data_dir().join(tier.filename())
+}
+
+pub fn cached_cosmic_tiers() -> Vec<CosmicTier> {
+    let mut out = Vec::new();
+    for t in [CosmicTier::OneK, CosmicTier::TwoK, CosmicTier::FourK] {
+        if tier_vault_path(t).is_file() {
+            out.push(t);
+        }
+    }
+    // Also detect legacy single-file cosmic.bpk if present and not yet migrated
+    if out.is_empty() {
+        if let Some(t) = legacy_cosmic_tier() {
+            out.push(t);
+        }
+    }
+    out
+}
+
+pub fn is_tier_cached(tier: CosmicTier) -> bool {
+    let p = tier_vault_path(tier);
+    if p.is_file() {
+        return Vault::open(&p).is_ok();
+    }
+    false
+}
+
+fn legacy_cosmic_tier() -> Option<CosmicTier> {
     let marker = AppConfig::data_dir().join(COSMIC_TIER_MARKER);
     if let Ok(s) = std::fs::read_to_string(&marker) {
         if let Some(t) = CosmicTier::from_marker(&s) {
-            if Vault::default_candidate_paths().iter().any(|p| p.is_file()) {
+            if legacy_candidate_paths().iter().any(|p| p.is_file()) {
                 return Some(t);
             }
         }
     }
-    // Heuristic fallback if cosmic.bpk was placed manually next to the executable
-    for candidate in Vault::default_candidate_paths() {
+    for candidate in legacy_candidate_paths() {
         if let Ok(meta) = std::fs::metadata(&candidate) {
             let mb = meta.len() / (1024 * 1024);
             if mb > 0 {
@@ -106,6 +134,36 @@ pub fn installed_cosmic_tier() -> Option<CosmicTier> {
         }
     }
     None
+}
+
+fn legacy_candidate_paths() -> Vec<PathBuf> {
+    let mut out = vec![AppConfig::data_dir().join(DEFAULT_VAULT_FILENAME)];
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            out.push(dir.join(DEFAULT_VAULT_FILENAME));
+        }
+    }
+    out
+}
+
+pub fn installed_cosmic_tier() -> Option<CosmicTier> {
+    let marker = AppConfig::data_dir().join(COSMIC_TIER_MARKER);
+    if let Ok(s) = std::fs::read_to_string(&marker) {
+        if let Some(t) = CosmicTier::from_marker(&s) {
+            if tier_vault_path(t).is_file()
+                || legacy_candidate_paths().iter().any(|p| p.is_file())
+            {
+                return Some(t);
+            }
+        }
+    }
+    // Fall back to any cached tier (prefer highest quality present)
+    for t in [CosmicTier::FourK, CosmicTier::TwoK, CosmicTier::OneK] {
+        if tier_vault_path(t).is_file() {
+            return Some(t);
+        }
+    }
+    legacy_cosmic_tier()
 }
 
 pub fn write_installed_tier_marker(tier: CosmicTier) {
@@ -155,8 +213,8 @@ fn download_cosmic_vault(
 ) -> std::result::Result<(), String> {
     let dest_dir = AppConfig::data_dir();
     std::fs::create_dir_all(&dest_dir).map_err(|e| format!("Failed to prepare app folder: {e}"))?;
-    let final_path = dest_dir.join(DEFAULT_VAULT_FILENAME);
-    let part_path = dest_dir.join("cosmic.bpk.part");
+    let final_path = tier_vault_path(tier);
+    let part_path = dest_dir.join(format!("{}.part", tier.filename()));
     let _ = std::fs::remove_file(&part_path);
 
     let agent = build_agent()?;
@@ -354,13 +412,22 @@ fn display_name_from_id(id: &str) -> String {
 impl Vault {
     pub fn default_candidate_paths() -> Vec<PathBuf> {
         let mut out = Vec::new();
-        // Prefer user-downloaded tier inside AppData first so switching 1K/2K/4K takes effect immediately.
-        out.push(AppConfig::data_dir().join(DEFAULT_VAULT_FILENAME));
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(dir) = exe.parent() {
-                out.push(dir.join(DEFAULT_VAULT_FILENAME));
+        // 1. Prefer the active tier's cached file (cosmic-1k/2k/4k.bpk)
+        let marker = AppConfig::data_dir().join(COSMIC_TIER_MARKER);
+        if let Ok(s) = std::fs::read_to_string(&marker) {
+            if let Some(t) = CosmicTier::from_marker(&s) {
+                out.push(tier_vault_path(t));
             }
         }
+        // 2. Any other cached tier (highest first)
+        for t in [CosmicTier::FourK, CosmicTier::TwoK, CosmicTier::OneK] {
+            let p = tier_vault_path(t);
+            if !out.contains(&p) {
+                out.push(p);
+            }
+        }
+        // 3. Legacy single-file cosmic.bpk in AppData or beside executable
+        out.extend(legacy_candidate_paths());
         out
     }
 
