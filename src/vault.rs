@@ -421,6 +421,7 @@ impl Vault {
         self.entries.iter().find(|e| e.id == id)
     }
 
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub fn read_video(&self, id: &str) -> Result<Vec<u8>> {
         let entry = self
             .entry(id)
