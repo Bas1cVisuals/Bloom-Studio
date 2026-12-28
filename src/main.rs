@@ -1661,6 +1661,9 @@ fn main() {
                     if matches!(st.cosmic_state, crate::vault::CosmicPackState::Downloading { .. }) {
                         return;
                     }
+                    if crate::vault::installed_cosmic_tier() == Some(tier) {
+                        return;
+                    }
                     let cancel = Arc::new(AtomicBool::new(false));
                     st.cosmic_cancel = cancel.clone();
                     st.cosmic_state = crate::vault::CosmicPackState::Downloading {

@@ -800,8 +800,12 @@
 
     document.querySelectorAll(".tier-btn[data-tier]").forEach((btn) => {
       const t = btn.dataset.tier;
-      btn.classList.toggle("active", info.installed_tier === t && !busy);
+      const isInstalled = info.installed_tier === t;
+      btn.classList.toggle("active", isInstalled && !busy);
       btn.disabled = busy;
+      btn.title = isInstalled
+        ? `Cosmic ${t.toUpperCase()} is already installed and active`
+        : `Download Cosmic ${t.toUpperCase()} pack`;
     });
 
     const cancelBtn = $("cosmic-cancel-btn");
@@ -865,7 +869,12 @@
   });
 
   document.querySelectorAll(".tier-btn[data-tier]").forEach((btn) => {
-    btn.onclick = () => post("download_cosmic_pack", { tier: btn.dataset.tier });
+    btn.onclick = () => {
+      const tier = btn.dataset.tier;
+      const info = state.cosmic || {};
+      if (info.installed_tier === tier) return;
+      post("download_cosmic_pack", { tier });
+    };
   });
   const cosmicCancel = $("cosmic-cancel-btn");
   if (cosmicCancel) {
