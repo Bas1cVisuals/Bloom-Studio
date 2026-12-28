@@ -3,8 +3,18 @@ name: CI
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'docs/**'
+      - '.github/assets/**'
+      - '*.md'
+      - 'LICENSE'
   pull_request:
     branches: [ main, master ]
+    paths-ignore:
+      - 'docs/**'
+      - '.github/assets/**'
+      - '*.md'
+      - 'LICENSE'
 
 concurrency:
   group: ci-${{ github.ref }}
