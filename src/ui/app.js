@@ -94,7 +94,8 @@
     ) {
       return null;
     }
-    return `/thumb/${encodeURIComponent(item.thumb_name)}`;
+    const prefix = item.builtin ? "/vault-thumb" : "/thumb";
+    return `${prefix}/${encodeURIComponent(item.thumb_name)}`;
   }
 
   function getActiveForSelection() {
@@ -522,7 +523,7 @@
     items.forEach((item) => {
       const isActive = activeItem && activeItem.id === item.id;
       const card = document.createElement("div");
-      card.className = `card${isActive ? " active" : ""}${item.missing ? " missing" : ""}`;
+      card.className = `card${isActive ? " active" : ""}${item.missing ? " missing" : ""}${item.builtin ? " builtin" : ""}`;
       card.tabIndex = 0;
       card.draggable = !item.missing;
       card.ondragstart = (e) => {
@@ -575,6 +576,9 @@
       } else if (unsupportedLive) {
         badge.className = "kind-badge missing";
         badge.textContent = "UNSUPPORTED";
+      } else if (item.builtin) {
+        badge.className = "kind-badge builtin-badge";
+        badge.textContent = "COSMIC · IN-HOUSE";
       } else {
         badge.className = `kind-badge ${item.kind}`;
         badge.textContent = item.kind === "video" ? "LIVE" : "STATIC";
@@ -593,16 +597,18 @@
         wrap.appendChild(locateBtn);
       }
 
-      const rm = document.createElement("button");
-      rm.className = "remove-btn";
-      rm.title = "Remove from library";
-      rm.setAttribute("aria-label", `Remove ${item.name}`);
-      rm.textContent = "✕";
-      rm.onclick = (e) => {
-        e.stopPropagation();
-        post("remove", { id: item.id });
-      };
-      wrap.appendChild(rm);
+      if (!item.builtin) {
+        const rm = document.createElement("button");
+        rm.className = "remove-btn";
+        rm.title = "Remove from library";
+        rm.setAttribute("aria-label", `Remove ${item.name}`);
+        rm.textContent = "✕";
+        rm.onclick = (e) => {
+          e.stopPropagation();
+          post("remove", { id: item.id });
+        };
+        wrap.appendChild(rm);
+      }
 
       const footer = document.createElement("div");
       footer.className = "card-footer";
@@ -787,6 +793,45 @@
     }
   }
 
+  function renderCosmicTier() {
+    const info = state.cosmic || { installed_tier: null, state: { status: "idle" } };
+    const st = info.state || { status: "idle" };
+    const busy = st.status === "downloading";
+
+    document.querySelectorAll(".tier-btn[data-tier]").forEach((btn) => {
+      const t = btn.dataset.tier;
+      btn.classList.toggle("active", info.installed_tier === t && !busy);
+      btn.disabled = busy;
+    });
+
+    const cancelBtn = $("cosmic-cancel-btn");
+    const progRow = $("cosmic-progress-row");
+    const progFill = $("cosmic-progress-fill");
+    const progText = $("cosmic-progress-text");
+
+    if (busy) {
+      const total = st.total_bytes || 0;
+      const rec = st.received_bytes || 0;
+      const pct = total > 0 ? Math.min(100, Math.round((rec / total) * 100)) : 0;
+      const fmtMb = (b) => `${(b / (1024 * 1024)).toFixed(1)} MB`;
+      cancelBtn.classList.remove("hidden");
+      progRow.classList.remove("hidden");
+      progFill.style.width = `${pct}%`;
+      progText.textContent =
+        total > 0
+          ? `Downloading Cosmic ${(st.tier || "").toUpperCase()} · ${pct}% (${fmtMb(rec)} / ${fmtMb(total)})`
+          : `Downloading Cosmic ${(st.tier || "").toUpperCase()} · ${fmtMb(rec)}`;
+    } else if (st.status === "error") {
+      cancelBtn.classList.add("hidden");
+      progRow.classList.remove("hidden");
+      progFill.style.width = "0%";
+      progText.textContent = `Cosmic download failed: ${st.message || "Network error"}`;
+    } else {
+      cancelBtn.classList.add("hidden");
+      progRow.classList.add("hidden");
+    }
+  }
+
   function renderAll() {
     renderTheme();
     renderPlatform();
@@ -797,6 +842,7 @@
     renderDock();
     renderSettings();
     renderUpdates();
+    renderCosmicTier();
   }
 
   window.__AURAPAPER_SYNC__ = (next) => {
@@ -817,6 +863,14 @@
       renderGrid();
     };
   });
+
+  document.querySelectorAll(".tier-btn[data-tier]").forEach((btn) => {
+    btn.onclick = () => post("download_cosmic_pack", { tier: btn.dataset.tier });
+  });
+  const cosmicCancel = $("cosmic-cancel-btn");
+  if (cosmicCancel) {
+    cosmicCancel.onclick = () => post("cancel_cosmic_download");
+  }
 
   $("search-input").oninput = (e) => {
     query = e.target.value.trim().toLowerCase();

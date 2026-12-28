@@ -4,6 +4,7 @@ mod config;
 mod platform;
 mod ui;
 mod updater;
+mod vault;
 
 use crate::config::{normalize_windows_path, AppConfig, ThemeMode, WallpaperItem, WallpaperKind};
 use crate::platform::{
@@ -236,6 +237,8 @@ struct EngineState {
     active_offer: Option<ActiveOffer>,
     staged_update: Option<StagedUpdate>,
     update_cancel: Arc<AtomicBool>,
+    cosmic_state: crate::vault::CosmicPackState,
+    cosmic_cancel: Arc<AtomicBool>,
 }
 
 fn log_line(msg: &str) {
@@ -330,6 +333,8 @@ impl EngineState {
             active_offer: None,
             staged_update: None,
             update_cancel: Arc::new(AtomicBool::new(false)),
+            cosmic_state: crate::vault::CosmicPackState::Idle,
+            cosmic_cancel: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -748,6 +753,10 @@ impl EngineState {
                 config: self.config.updates.clone(),
                 state: self.update_state.clone(),
             },
+            crate::vault::UiCosmicInfo {
+                installed_tier: crate::vault::installed_cosmic_tier(),
+                state: self.cosmic_state.clone(),
+            },
         )
     }
 }
@@ -815,6 +824,9 @@ fn spawn_file_picker_worker(proxy: EventLoopProxy<AppEvent>) {
 }
 
 fn main() {
+    if let Some(exit_code) = vault::run_pack_cli_if_requested() {
+        std::process::exit(exit_code);
+    }
     if let Some(exit_code) = run_update_helper_cli_if_requested() {
         std::process::exit(exit_code);
     }
@@ -878,6 +890,38 @@ fn main() {
     let mut missing_thumbs = Vec::new();
     {
         let mut st = state.borrow_mut();
+
+        // Register encrypted built-in Signature Cosmic Collection wallpapers from cosmic.bpk.
+        if let Some(vault) = crate::vault::Vault::open_default() {
+            log_line(&format!(
+                "cosmic vault loaded: {} protected wallpaper(s)",
+                vault.entries().len()
+            ));
+            let mut added_builtin = false;
+            for entry in vault.entries() {
+                let builtin_id = format!("cosmic_{}", entry.id);
+                if !st.config.wallpapers.iter().any(|w| w.id == builtin_id) {
+                    st.config.wallpapers.push(WallpaperItem {
+                        id: builtin_id,
+                        name: entry.name.clone(),
+                        path: crate::vault::vault_uri(&entry.id),
+                        kind: WallpaperKind::Video,
+                        thumb_path: None,
+                        added_at: 0,
+                    });
+                    added_builtin = true;
+                }
+            }
+            if st.config.active_wallpaper_id.is_none() {
+                if let Some(first) = vault.entries().first() {
+                    st.config.active_wallpaper_id = Some(format!("cosmic_{}", first.id));
+                }
+            }
+            if added_builtin {
+                st.persist_config();
+            }
+        }
+
         let has_configured =
             st.config.active_wallpaper_id.is_some() || !st.config.per_monitor.is_empty();
         if should_start_minimized(
@@ -890,7 +934,10 @@ fn main() {
         }
         st.apply_all_configured(&tray);
         for w in &st.config.wallpapers {
-            if w.thumb_path.as_ref().map(|p| !p.exists()).unwrap_or(true) && w.path.exists() {
+            if !crate::vault::is_vault_path(&w.path)
+                && w.thumb_path.as_ref().map(|p| !p.exists()).unwrap_or(true)
+                && w.path.exists()
+            {
                 missing_thumbs.push((w.id.clone(), w.path.clone(), w.kind));
             }
         }
@@ -991,6 +1038,13 @@ fn main() {
                 }
                 AppEvent::RelocateFile(id) => {
                     let mut st = state.borrow_mut();
+                    let is_builtin = st
+                        .config
+                        .find_wallpaper(&id)
+                        .is_some_and(|w| crate::vault::is_vault_path(&w.path));
+                    if is_builtin {
+                        return;
+                    }
                     if !st.file_dialog_open {
                         st.file_dialog_open = true;
                         spawn_relocate_picker_worker(id, proxy.clone());
@@ -1326,6 +1380,13 @@ fn main() {
                 }
                 AppEvent::RemoveWallpaper(id) => {
                     let mut st = state.borrow_mut();
+                    let is_builtin = st
+                        .config
+                        .find_wallpaper(&id)
+                        .is_some_and(|w| crate::vault::is_vault_path(&w.path));
+                    if is_builtin {
+                        return;
+                    }
                     let was_active = st.config.active_wallpaper_id.as_deref() == Some(&id)
                         || st.config.per_monitor.values().any(|v| v == &id);
                     st.config.remove_wallpaper(&id);
@@ -1591,6 +1652,98 @@ fn main() {
                     st.update_state = UpdateState::UpToDate {
                         checked_at: st.config.updates.last_checked_at,
                     };
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                }
+                AppEvent::DownloadCosmicPack(tier) => {
+                    let mut st = state.borrow_mut();
+                    if matches!(st.cosmic_state, crate::vault::CosmicPackState::Downloading { .. }) {
+                        return;
+                    }
+                    let cancel = Arc::new(AtomicBool::new(false));
+                    st.cosmic_cancel = cancel.clone();
+                    st.cosmic_state = crate::vault::CosmicPackState::Downloading {
+                        tier,
+                        received_bytes: 0,
+                        total_bytes: 0,
+                    };
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                    crate::vault::spawn_cosmic_download_worker(tier, proxy.clone(), cancel);
+                }
+                AppEvent::CancelCosmicDownload => {
+                    let st = state.borrow();
+                    st.cosmic_cancel.store(true, Ordering::SeqCst);
+                }
+                AppEvent::CosmicDownloadProgress {
+                    tier,
+                    received_bytes,
+                    total_bytes,
+                } => {
+                    let mut st = state.borrow_mut();
+                    st.cosmic_state = crate::vault::CosmicPackState::Downloading {
+                        tier,
+                        received_bytes,
+                        total_bytes,
+                    };
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                }
+                AppEvent::CosmicDownloadCompleted {
+                    tier,
+                    cancelled,
+                    error,
+                } => {
+                    let mut st = state.borrow_mut();
+                    if cancelled {
+                        st.cosmic_state = crate::vault::CosmicPackState::Idle;
+                    } else if let Some(msg) = error {
+                        st.cosmic_state = crate::vault::CosmicPackState::Error { message: msg };
+                    } else {
+                        st.cosmic_state = crate::vault::CosmicPackState::Idle;
+                        if let Some(vault) = crate::vault::Vault::open_default() {
+                            log_line(&format!(
+                                "cosmic vault updated to {}: {} protected wallpaper(s)",
+                                tier.as_str(),
+                                vault.entries().len()
+                            ));
+                            for entry in vault.entries() {
+                                let builtin_id = format!("cosmic_{}", entry.id);
+                                if !st.config.wallpapers.iter().any(|w| w.id == builtin_id) {
+                                    st.config.wallpapers.push(WallpaperItem {
+                                        id: builtin_id,
+                                        name: entry.name.clone(),
+                                        path: crate::vault::vault_uri(&entry.id),
+                                        kind: WallpaperKind::Video,
+                                        thumb_path: None,
+                                        added_at: 0,
+                                    });
+                                }
+                            }
+                            if st.config.active_wallpaper_id.is_none() {
+                                if let Some(first) = vault.entries().first() {
+                                    st.config.active_wallpaper_id =
+                                        Some(format!("cosmic_{}", first.id));
+                                }
+                            }
+                            st.persist_config();
+                            // Reload active vault wallpaper(s) seamlessly at the newly downloaded resolution.
+                            let active_is_vault = st
+                                .config
+                                .active_wallpaper_id
+                                .as_deref()
+                                .and_then(|id| st.config.find_wallpaper(id))
+                                .is_some_and(|w| crate::vault::is_vault_path(&w.path));
+                            if active_is_vault {
+                                st.players.clear();
+                                st.apply_all_configured(&tray);
+                                trim_memory();
+                            }
+                        }
+                    }
                     if let Some(ui) = &ui_window {
                         ui.push_state(&st.ui_payload());
                     }

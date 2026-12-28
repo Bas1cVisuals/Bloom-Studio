@@ -81,6 +81,18 @@ pub enum AppEvent {
     InstallUpdate,
     SkipUpdateVersion,
     SetUpdateFrequency(UpdateFrequency),
+    DownloadCosmicPack(crate::vault::CosmicTier),
+    CancelCosmicDownload,
+    CosmicDownloadProgress {
+        tier: crate::vault::CosmicTier,
+        received_bytes: u64,
+        total_bytes: u64,
+    },
+    CosmicDownloadCompleted {
+        tier: crate::vault::CosmicTier,
+        cancelled: bool,
+        error: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -128,6 +140,10 @@ enum UiCommand {
     SetUpdateFrequency {
         frequency: UpdateFrequency,
     },
+    DownloadCosmicPack {
+        tier: crate::vault::CosmicTier,
+    },
+    CancelCosmicDownload,
 }
 
 #[derive(Serialize)]
@@ -137,6 +153,7 @@ struct UiWallpaperItem {
     kind: WallpaperKind,
     thumb_name: Option<String>,
     missing: bool,
+    builtin: bool,
 }
 
 #[derive(Serialize)]
@@ -152,6 +169,7 @@ pub struct UiStatePayload {
     has_live: bool,
     last_error: Option<String>,
     updater: UiUpdateInfo,
+    cosmic: crate::vault::UiCosmicInfo,
 }
 
 impl UiStatePayload {
@@ -162,21 +180,30 @@ impl UiStatePayload {
         has_live: bool,
         last_error: Option<String>,
         updater: UiUpdateInfo,
+        cosmic: crate::vault::UiCosmicInfo,
     ) -> Self {
         let wallpapers = config
             .wallpapers
             .iter()
-            .map(|w| UiWallpaperItem {
-                id: w.id.clone(),
-                name: w.name.clone(),
-                kind: w.kind,
-                thumb_name: w
-                    .thumb_path
-                    .as_ref()
-                    .and_then(|p| p.file_name())
-                    .and_then(|n| n.to_str())
-                    .map(|s| s.to_string()),
-                missing: AppConfig::is_item_missing(w),
+            .map(|w| {
+                let builtin = crate::vault::is_vault_path(&w.path);
+                let thumb_name = if builtin {
+                    crate::vault::vault_id_from_path(&w.path).map(|id| format!("{id}.jpg"))
+                } else {
+                    w.thumb_path
+                        .as_ref()
+                        .and_then(|p| p.file_name())
+                        .and_then(|n| n.to_str())
+                        .map(|s| s.to_string())
+                };
+                UiWallpaperItem {
+                    id: w.id.clone(),
+                    name: w.name.clone(),
+                    kind: w.kind,
+                    thumb_name,
+                    missing: AppConfig::is_item_missing(w),
+                    builtin,
+                }
             })
             .collect();
 
@@ -192,6 +219,7 @@ impl UiStatePayload {
             has_live,
             last_error,
             updater,
+            cosmic,
         }
     }
 }
@@ -300,6 +328,12 @@ impl UiWindow {
                         }
                         UiCommand::SetUpdateFrequency { frequency } => {
                             let _ = ipc_proxy.send_event(AppEvent::SetUpdateFrequency(frequency));
+                        }
+                        UiCommand::DownloadCosmicPack { tier } => {
+                            let _ = ipc_proxy.send_event(AppEvent::DownloadCosmicPack(tier));
+                        }
+                        UiCommand::CancelCosmicDownload => {
+                            let _ = ipc_proxy.send_event(AppEvent::CancelCosmicDownload);
                         }
                     }
                 }
@@ -467,6 +501,28 @@ fn serve_asset(raw_path: &str) -> Response<Cow<'static, [u8]>> {
             .header("X-Content-Type-Options", "nosniff")
             .body(Cow::Borrowed(include_bytes!("ui/logo.png") as &[u8]))
             .unwrap(),
+        _ if path.starts_with("/vault-thumb/") => {
+            let name = path.trim_start_matches("/vault-thumb/");
+            if is_safe_thumb_name(name) && name.ends_with(".jpg") {
+                let id = name.trim_end_matches(".jpg");
+                if let Some(bytes) =
+                    crate::vault::Vault::open_default().and_then(|v| v.read_thumb(id))
+                {
+                    return Response::builder()
+                        .header(CONTENT_TYPE, "image/jpeg")
+                        .header("Cache-Control", "no-store")
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(Cow::Owned(bytes))
+                        .unwrap();
+                }
+            }
+            Response::builder()
+                .status(StatusCode::NOT_FOUND)
+                .header(CONTENT_TYPE, "text/plain")
+                .header("X-Content-Type-Options", "nosniff")
+                .body(Cow::Borrowed(b"Not found" as &[u8]))
+                .unwrap()
+        }
         _ if path.starts_with("/thumb/") => {
             let name = path.trim_start_matches("/thumb/");
             if is_safe_thumb_name(name) {
@@ -526,7 +582,18 @@ mod tests {
             config: cfg.updates.clone(),
             state: crate::updater::UpdateState::Idle,
         };
-        let payload = UiStatePayload::build(&cfg, &[], PauseReason::None, false, None, updater);
+        let payload = UiStatePayload::build(
+            &cfg,
+            &[],
+            PauseReason::None,
+            false,
+            None,
+            updater,
+            crate::vault::UiCosmicInfo {
+                installed_tier: None,
+                state: crate::vault::CosmicPackState::Idle,
+            },
+        );
         let json = serde_json::to_value(&payload).unwrap();
         let arr = json["wallpapers"].as_array().unwrap();
         assert_eq!(arr.len(), 2);

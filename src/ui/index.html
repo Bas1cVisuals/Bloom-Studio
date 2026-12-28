@@ -141,6 +141,13 @@
                 <button class="filter-btn" data-filter="video">Live</button>
                 <button class="filter-btn" data-filter="static">Static</button>
               </div>
+              <div id="cosmic-tier-bar" class="cosmic-tier-bar" title="Download encrypted Cosmic live wallpaper pack (in-app only)">
+                <span class="cosmic-tier-label">Cosmic</span>
+                <button class="tier-btn" data-tier="1k">1K</button>
+                <button class="tier-btn" data-tier="2k">2K</button>
+                <button class="tier-btn" data-tier="4k">4K</button>
+                <button id="cosmic-cancel-btn" class="tier-btn hidden" title="Cancel download">✕</button>
+              </div>
             </div>
             <input
               id="search-input"
@@ -149,6 +156,10 @@
               placeholder="Search"
               autocomplete="off"
             />
+          </div>
+          <div id="cosmic-progress-row" class="cosmic-progress-row hidden">
+            <div class="cosmic-progress-track"><div id="cosmic-progress-fill" class="cosmic-progress-fill"></div></div>
+            <span id="cosmic-progress-text" class="cosmic-progress-text">Downloading…</span>
           </div>
 
           <div id="empty-state" class="empty-state hidden">

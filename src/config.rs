@@ -350,12 +350,16 @@ impl AppConfig {
     }
 
     pub fn remove_wallpaper(&mut self, id: &str) -> bool {
-        let before = self.wallpapers.len();
         if let Some(item) = self.wallpapers.iter().find(|w| w.id == id) {
+            // In-house vault wallpapers are permanently protected and cannot be removed.
+            if crate::vault::is_vault_path(&item.path) {
+                return false;
+            }
             if let Some(thumb) = &item.thumb_path {
                 let _ = fs::remove_file(thumb);
             }
         }
+        let before = self.wallpapers.len();
         self.wallpapers.retain(|w| w.id != id);
         if self.active_wallpaper_id.as_deref() == Some(id) {
             self.active_wallpaper_id = None;
@@ -423,6 +427,9 @@ impl AppConfig {
     }
 
     pub fn is_item_missing(item: &WallpaperItem) -> bool {
+        if crate::vault::is_vault_path(&item.path) {
+            return false;
+        }
         !item.path.exists()
     }
 
@@ -516,6 +523,26 @@ mod tests {
             assert_eq!(cfg.wallpapers.len(), 1);
             assert_eq!(first.path, PathBuf::from(r"C:\FakeDir\Aura.MP4"));
         }
+    }
+
+    #[test]
+    fn builtin_vault_wallpapers_cannot_be_removed() {
+        let mut cfg = AppConfig::default();
+        cfg.wallpapers.push(WallpaperItem {
+            id: "cosmic_01_crimson_supernova".into(),
+            name: "Crimson Supernova".into(),
+            path: crate::vault::vault_uri("01_crimson_supernova"),
+            kind: WallpaperKind::Video,
+            thumb_path: None,
+            added_at: 0,
+        });
+        cfg.active_wallpaper_id = Some("cosmic_01_crimson_supernova".into());
+        assert!(!cfg.remove_wallpaper("cosmic_01_crimson_supernova"));
+        assert_eq!(cfg.wallpapers.len(), 1);
+        assert_eq!(
+            cfg.active_wallpaper_id.as_deref(),
+            Some("cosmic_01_crimson_supernova")
+        );
     }
 
     #[test]

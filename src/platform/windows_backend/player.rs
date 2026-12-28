@@ -36,16 +36,17 @@ use windows::Win32::Graphics::Dxgi::{
 };
 use windows::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH, HBRUSH};
 use windows::Win32::Media::MediaFoundation::{
-    CLSID_MFMediaEngineClassFactory, IMFAttributes, IMFDXGIDeviceManager, IMFMediaEngine,
-    IMFMediaEngineClassFactory, IMFMediaEngineNotify, IMFMediaEngineNotify_Impl,
-    MFCreateAttributes, MFCreateDXGIDeviceManager, MFStartup, MFVideoNormalizedRect, MFARGB,
-    MFSTARTUP_FULL, MF_MEDIA_ENGINE_DXGI_MANAGER, MF_MEDIA_ENGINE_EVENT_CANPLAY,
-    MF_MEDIA_ENGINE_EVENT_ERROR, MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA,
-    MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, MF_VERSION,
+    CLSID_MFMediaEngineClassFactory, IMFAttributes, IMFByteStream, IMFDXGIDeviceManager,
+    IMFMediaEngine, IMFMediaEngineClassFactory, IMFMediaEngineEx, IMFMediaEngineNotify,
+    IMFMediaEngineNotify_Impl, MFCreateAttributes, MFCreateDXGIDeviceManager,
+    MFCreateMFByteStreamOnStream, MFStartup, MFVideoNormalizedRect, MFARGB, MFSTARTUP_FULL,
+    MF_MEDIA_ENGINE_DXGI_MANAGER, MF_MEDIA_ENGINE_EVENT_CANPLAY, MF_MEDIA_ENGINE_EVENT_ERROR,
+    MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, MF_VERSION,
 };
-use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+use windows::Win32::System::Com::{CoCreateInstance, IStream, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::WaitForSingleObjectEx;
+use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassExW, WNDCLASSEXW,
     WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
@@ -239,7 +240,6 @@ impl VideoWallpaperPlayer {
                 factory.CreateInstance(0, &attrs)?
             };
 
-            let url = BSTR::from(clean_path.to_string_lossy().as_ref());
             let effective_vol = if muted {
                 0.0
             } else {
@@ -250,7 +250,23 @@ impl VideoWallpaperPlayer {
                 media_engine.SetMuted(BOOL::from(muted))?;
                 media_engine.SetVolume(effective_vol)?;
                 media_engine.SetAutoPlay(BOOL(1))?;
-                media_engine.SetSource(&url)?;
+                if let Some(vault_id) = crate::vault::vault_id_from_path(&clean_path) {
+                    // Decrypt directly into RAM and play from IMFByteStream — zero MP4 written to disk.
+                    let vault = crate::vault::Vault::open_default()
+                        .context("Protected Cosmic vault (cosmic.bpk) not found")?;
+                    let video_bytes = vault.read_video(&vault_id)?;
+                    let mem_stream: IStream = SHCreateMemStream(Some(&video_bytes))
+                        .context("SHCreateMemStream failed")?;
+                    let byte_stream: IMFByteStream = MFCreateMFByteStreamOnStream(&mem_stream)
+                        .context("MFCreateMFByteStreamOnStream failed")?;
+                    let engine_ex: IMFMediaEngineEx =
+                        windows::core::Interface::cast(&media_engine)?;
+                    let mime_hint = BSTR::from("video/mp4");
+                    engine_ex.SetSourceFromByteStream(&byte_stream, &mime_hint)?;
+                } else {
+                    let url = BSTR::from(clean_path.to_string_lossy().as_ref());
+                    media_engine.SetSource(&url)?;
+                }
             }
 
             Rc::new(RefCell::new(SharedMediaCore {
