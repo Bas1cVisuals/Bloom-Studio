@@ -13,7 +13,7 @@ window.BLOOM_ADS = {
     heroBanner: {
       id: "0000000001",
       label: "Support Bloom Studio",
-      houseTitle: "Keep Bloom Studio free, native (~1.87 MB) & ad-free across Windows, Linux & macOS.",
+      houseTitle: "Keep Bloom Studio free, native (~1.94 MB) & ad-free across Windows, Linux & macOS.",
       houseCta: "Support on Patreon",
     },
     midBanner: {

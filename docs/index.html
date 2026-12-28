@@ -1,333 +1,441 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-accent="teal">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bloom Studio — Ultra-Lightweight Live Wallpaper Engine</title>
-  <meta name="description" content="A 1.94 MB native Rust multi-monitor wallpaper engine for Windows, Linux, and macOS. On-demand WebView2 UI, single-decode Sync All, auto-pause autopilot, and encrypted 1K/2K/4K Cosmic Packs cached offline." />
+  <meta name="theme-color" content="#070709" />
+  <title>Bloom Studio — 1.94 MB Native Rust Live Wallpaper Engine</title>
+  <meta name="description" content="Bloom Studio is a 1.94 MB native Rust multi-monitor live wallpaper engine for Windows, Linux, and macOS. Zero Electron bloat, single-decode Sync All, autopilot auto-pause, and encrypted 1K/2K/4K Cosmic Packs cached offline." />
+  <meta name="keywords" content="live wallpaper engine, rust wallpaper engine, lightweight wallpaper app, windows live wallpaper, multi-monitor wallpaper, bas1c visuals, bloom studio" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Bloom Live Wallpaper Studio" />
-  <meta property="og:description" content="1.94 MB native Rust engine with Direct3D 11, single-decode multi-monitor sync, autopilot auto-pause, and per-tier offline Cosmic Packs." />
+  <meta property="og:site_name" content="Bloom Studio by Bas1c Visuals" />
+  <meta property="og:title" content="Bloom Studio — 1.94 MB Native Rust Live Wallpaper Engine" />
+  <meta property="og:description" content="Interactive zero-stroke studio, Direct3D 11 shared-decoder Sync All, autopilot auto-pause, and offline-cached encrypted Cosmic Packs." />
   <meta property="og:url" content="https://bloomstudio.bas1cvisuals.online/" />
   <meta property="og:image" content="https://bloomstudio.bas1cvisuals.online/assets/preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Bloom Studio — Your Desktop, in Bloom." />
+  <meta name="twitter:description" content="1.94 MB native Rust wallpaper engine. Zero browser bloat." />
+  <meta name="twitter:image" content="https://bloomstudio.bas1cvisuals.online/assets/preview.jpg" />
   <link rel="canonical" href="https://bloomstudio.bas1cvisuals.online/" />
   <link rel="icon" type="image/png" href="assets/icon.png" />
-  <style>
-    :root {
-      --bg: #09090b;
-      --surface: #0f0f12;
-      --card: #131317;
-      --elev: #1a1a20;
-      --border: #25252d;
-      --border-hi: #3a3a45;
-      --text: #f4f4f5;
-      --muted: #a1a1aa;
-      --dim: #71717a;
-      --ok: #34d399;
-      --rose: #f0a6cb;
-      --rose-bg: rgba(219, 97, 162, 0.14);
-      --rose-bd: rgba(219, 97, 162, 0.34);
+  <link rel="stylesheet" href="assets/site.css?v=3" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Bloom Live Wallpaper Studio",
+      "operatingSystem": "Windows 10/11, Linux, macOS",
+      "applicationCategory": "MultimediaApplication",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@type": "Organization", "name": "BAS1C VISUALS", "url": "https://bas1cvisuals.online" },
+      "downloadUrl": "https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest",
+      "url": "https://bloomstudio.bas1cvisuals.online/"
     }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); }
-    body { margin: 0; font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; line-height: 1.55; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
-    .glow { position: fixed; inset: 0; pointer-events: none; z-index: -1; background: radial-gradient(880px 380px at 50% -110px, rgba(255,255,255,0.10), transparent 70%), radial-gradient(560px 280px at 85% 24%, rgba(255,255,255,0.04), transparent 70%); }
-    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
-    a { color: #e4e4e7; text-decoration: none; }
-    a:hover { color: #ffffff; }
-    header { position: sticky; top: 0; z-index: 30; background: rgba(9,9,11,0.82); backdrop-filter: blur(14px); border-bottom: 1px solid #1c1c22; }
-    .nav { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15.5px; }
-    .brand img { width: 30px; height: 30px; border-radius: 8px; background: #18181b; padding: 3px; }
-    .ver { font-size: 11px; color: #d4d4d8; border: 1px solid var(--border); background: var(--elev); padding: 1px 8px; border-radius: 999px; font-weight: 600; }
-    .nav-links { display: flex; gap: 20px; font-size: 13px; color: var(--muted); }
-    .nav-links a { color: var(--muted); }
-    .nav-links a:hover { color: var(--text); }
-    .nav-act { display: flex; gap: 8px; align-items: center; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 15px; border-radius: 10px; border: 1px solid var(--border); background: var(--elev); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .16s ease; }
-    .btn:hover { border-color: var(--border-hi); background: #22222a; }
-    .btn-primary { background: #f4f4f5; color: #09090b; border-color: #f4f4f5; }
-    .btn-primary:hover { background: #ffffff; color: #09090b; }
-    .btn-sponsor { background: var(--rose-bg); border-color: var(--rose-bd); color: var(--rose); }
-    .btn-sponsor:hover { background: rgba(219,97,162,0.24); color: #ffd0e8; }
-    .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
-    .btn-lg { padding: 12px 20px; font-size: 14px; border-radius: 11px; }
-    .hero { padding: 68px 0 36px; text-align: center; }
-    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: #d4d4d8; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); margin-bottom: 18px; }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-    h1 { margin: 0 auto 14px; max-width: 780px; font-size: clamp(34px, 5vw, 56px); line-height: 1.07; letter-spacing: -0.03em; }
-    .lead { margin: 0 auto 26px; max-width: 660px; font-size: 17px; color: var(--muted); }
-    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-    .meta-row { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; font-size: 12px; color: var(--dim); }
-    .shot { position: relative; margin-top: 34px; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 28px 80px rgba(0,0,0,0.55); cursor: pointer; background: #0b0b0e; aspect-ratio: 16/9; }
-    .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .shot iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-    .play-btn { position: absolute; inset: 0; margin: auto; width: 76px; height: 76px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28); background: rgba(9,9,11,0.72); backdrop-filter: blur(10px); color: #ffffff; display: grid; place-items: center; cursor: pointer; transition: transform .18s ease, background .18s ease; }
-    .play-btn:hover { transform: scale(1.07); background: rgba(45,212,191,0.88); color: #042f2e; border-color: transparent; }
-    .play-btn svg { margin-left: 4px; }
-    .vid-cap { margin-top: 10px; text-align: center; font-size: 12.5px; color: var(--dim); }
-    section { padding: 52px 0; }
-    .head { text-align: center; max-width: 640px; margin: 0 auto 30px; }
-    .eyebrow { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); font-weight: 700; margin-bottom: 6px; }
-    h2 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -0.02em; }
-    .head p { margin: 0; color: var(--muted); font-size: 14.5px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
-    .card h3 { margin: 0 0 7px; font-size: 15.5px; }
-    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
-    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid #1e1e26; }
-    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); background: var(--surface); }
-    tr:last-child td { border-bottom: none; }
-    .ad-slot { margin: 24px auto; min-height: 82px; border-radius: 13px; border: 1px solid rgba(219,97,162,0.22); background: linear-gradient(90deg, rgba(219,97,162,0.06), rgba(255,255,255,0.03)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 16px; text-align: center; }
-    .ad-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--dim); font-weight: 700; }
-    .ad-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-size: 13px; color: #d4d4d8; }
-    .support { background: linear-gradient(135deg, rgba(219,97,162,0.08), rgba(255,255,255,0.03)); border: 1px solid rgba(219,97,162,0.24); border-radius: 16px; padding: 28px; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
-    .support h3 { margin: 0 0 5px; font-size: 20px; }
-    .support p { margin: 0; color: var(--muted); max-width: 560px; font-size: 13.5px; }
-    details { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px 18px; margin-bottom: 10px; }
-    summary { font-weight: 600; cursor: pointer; font-size: 14px; }
-    details p { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
-    .lightbox { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; padding: 24px; }
-    .lightbox.open { display: flex; }
-    .lightbox img { max-width: 94vw; max-height: 88vh; border-radius: 12px; border: 1px solid var(--border-hi); }
-    footer { border-top: 1px solid #1c1c22; padding: 30px 0 38px; color: var(--dim); font-size: 12.5px; }
-    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: center; }
-    .foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
-    .foot-links a { color: var(--muted); }
-    .stats-row { margin: 22px auto 0; max-width: 720px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 10px; text-align: center; }
-    .stat-val { font-size: 17px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-    .stat-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); margin-top: 2px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-    .cosmic-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-    .cosmic-card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #0b0b0e; }
-    .cosmic-card div { padding: 9px 12px; font-size: 12px; font-weight: 600; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
-    .cosmic-card span { font-size: 10px; color: var(--dim); font-weight: 500; }
-    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-    .step-num { font-size: 11px; font-weight: 700; color: var(--ok); letter-spacing: 0.08em; margin-bottom: 6px; }
-    .upi-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; align-items: start; }
-    .upi-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
-    .upi-amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
-    .upi-amt { padding: 9px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; cursor: pointer; transition: all .15s ease; }
-    .upi-amt:hover { border-color: var(--border-hi); }
-    .upi-amt.active { background: #f4f4f5; color: #09090b; border-color: #f4f4f5; }
-    .upi-input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; outline: none; margin-bottom: 12px; }
-    .upi-input:focus { border-color: var(--border-hi); }
-    .upi-id-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 12px; font-size: 12.5px; }
-    .upi-qr { margin-top: 12px; text-align: center; padding: 14px; border-radius: 12px; background: #ffffff; display: none; }
-    .upi-qr.open { display: block; }
-    .upi-qr img { width: 184px; height: 184px; display: block; margin: 0 auto; }
-    .upi-list { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-    .upi-item h4 { margin: 0 0 2px; font-size: 13.5px; color: var(--text); }
-    .upi-item p { margin: 0; font-size: 12.5px; color: var(--muted); }
-    .sup-pop { position: fixed; right: 20px; bottom: 20px; z-index: 80; width: 310px; max-width: calc(100vw - 32px); background: rgba(19, 19, 23, 0.96); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.14); border-radius: 16px; padding: 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
-    .sup-pop[hidden] { display: none; }
-    .sup-pop-x { position: absolute; top: 10px; right: 12px; background: none; border: none; color: var(--dim); font-size: 20px; cursor: pointer; line-height: 1; }
-    .sup-pop-x:hover { color: var(--text); }
-    .sup-pop-head { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
-    .sup-pop-cup { width: 38px; height: 38px; border-radius: 11px; background: rgba(45,212,191,0.12); border: 1px solid rgba(45,212,191,0.32); display: grid; place-items: center; font-size: 18px; }
-    .sup-pop-head h3 { margin: 0; font-size: 15px; }
-    .sup-pop-head p { margin: 1px 0 0; font-size: 11.5px; color: var(--muted); }
-    .sup-pop-body { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
-    .sup-btn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600; margin-bottom: 7px; border: 1px solid var(--border); cursor: pointer; }
-    .sup-btn-patreon { background: var(--rose-bg); border-color: var(--rose-bd); color: var(--rose); }
-    .sup-btn-patreon:hover { background: rgba(219,97,162,0.24); color: #ffd0e8; }
-    .sup-btn-upi { background: linear-gradient(90deg, #2dd4bf, #5eead4); color: #042f2e; border-color: transparent; font-weight: 700; }
-    .sup-btn-upi:hover { color: #042f2e; opacity: 0.94; }
-    .sup-pop-id { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-size: 11.5px; color: var(--text); margin-bottom: 8px; }
-    .sup-pop-id button { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; font-size: 11px; cursor: pointer; }
-    .sup-pop-no { width: 100%; background: none; border: none; color: var(--dim); font-size: 11.5px; cursor: pointer; padding: 4px 0 0; }
-    .sup-pop-no:hover { color: var(--muted); }
-    @media (max-width: 820px) { .grid-3, .grid-4, .steps, .stats-row { grid-template-columns: repeat(2, 1fr); } .upi-grid { grid-template-columns: 1fr; } .nav-links { display: none; } }
-    @media (max-width: 520px) { .grid-3, .grid-4, .steps, .stats-row { grid-template-columns: 1fr; } }
-  </style>
+  </script>
 </head>
 <body>
-  <div class="glow"></div>
-  <header>
-    <div class="wrap nav">
+  <div class="ambient-field" aria-hidden="true"></div>
+
+  <header class="site-nav">
+    <div class="wrap nav-inner">
       <a href="#top" class="brand">
         <img src="assets/icon.png" alt="Bloom Studio" />
         <span>Bloom Studio</span>
-        <span class="ver" id="navVer">v2.2.0</span>
+        <span class="brand-mark-sub" id="navVer">v2.2.2</span>
       </a>
-      <nav class="nav-links">
-        <a href="#features">Features</a>
-        <a href="#cosmic">Cosmic Packs</a>
-        <a href="#howto">Instructions</a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#showcase">Showcase</a>
+        <a href="#features">Architecture</a>
+        <a href="#cosmic">Cosmic</a>
         <a href="#download">Downloads</a>
         <a href="#story">Story</a>
         <a href="#faq">FAQ</a>
       </nav>
       <div class="nav-act">
-        <a href="donate.html" class="btn btn-sm btn-sponsor">♥ Donate / UPI</a>
+        <a href="donate.html" class="btn btn-sm btn-sponsor">Support</a>
         <a href="https://github.com/Bas1cVisuals/Bloom-Studio" target="_blank" rel="noopener noreferrer" class="btn btn-sm">GitHub</a>
       </div>
     </div>
   </header>
 
   <main id="top">
-    <div class="hero">
+    <!-- Dynamic Hero -->
+    <section class="hero">
       <div class="wrap">
-        <div class="badge"><span class="dot"></span> 1.94 MB Native Rust · MIT Open Source · No Bundled Browser</div>
-        <h1>A wallpaper engine that stays out of your way.</h1>
-        <p class="lead">Built in Rust with <strong>Direct3D 11</strong>, single-decode <strong>Sync All</strong>, and autopilot auto-pause. The Studio UI uses OS WebView2 only when open and unloads completely when closed to the tray.</p>
+        <div class="hero-badge">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="badgeVer">v2.2.2</span> · 1.94 MB Native Rust · © BAS1C VISUALS
+        </div>
+        <h1>Your desktop, <span class="h1-accent">in bloom.</span></h1>
+        <p class="lead">
+          A native Rust multi-monitor live wallpaper engine built for zero bloat. Single-decode <strong>Sync All</strong>, autopilot auto-pause for games &amp; battery, and encrypted <strong>1K / 2K / 4K Cosmic Packs</strong> that stay offline.
+        </p>
         <div class="cta-row">
           <a id="setupBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe" class="btn btn-primary btn-lg">Download for Your Device</a>
           <a id="portableBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe" class="btn btn-lg">Portable (~1.9 MB)</a>
           <a href="#download" class="btn btn-lg">All Platforms</a>
         </div>
         <div class="meta-row">
-          <span id="detectedHint">Auto-detecting platform…</span>
-          <span>·</span>
-          <span>Windows 10/11 (x64 &amp; ARM64)</span>
-          <span>·</span>
-          <span>Linux (x64 &amp; ARM64)</span>
-          <span>·</span>
-          <span>macOS ARM64</span>
-          <span>·</span>
-          <span>Free Forever</span>
+          <span id="detectedHint">Detecting platform…</span>
+          <span>Windows 10/11 · Linux · macOS ARM64</span>
+          <span>MIT Open Source</span>
+          <span>Zero Telemetry</span>
         </div>
 
-        <div class="stats-row" aria-label="Live GitHub Repository Stats">
-          <div class="stat-card"><div class="stat-val" id="statVer">v2.2.0</div><div class="stat-lbl">Latest Release</div></div>
-          <div class="stat-card"><div class="stat-val" id="statStars">—</div><div class="stat-lbl">GitHub Stars</div></div>
-          <div class="stat-card"><div class="stat-val" id="statDownloads">—</div><div class="stat-lbl">Total Downloads</div></div>
-          <div class="stat-card"><div class="stat-val">1.94 MB</div><div class="stat-lbl">Windows Engine</div></div>
+        <div class="stats-grid" aria-label="Live repository statistics">
+          <div class="stat-tile"><div class="stat-val" id="statVer">v2.2.2</div><div class="stat-lbl">Latest Release</div></div>
+          <div class="stat-tile"><div class="stat-val" id="statStars">—</div><div class="stat-lbl">GitHub Stars</div></div>
+          <div class="stat-tile"><div class="stat-val" id="statDownloads">—</div><div class="stat-lbl">Total Downloads</div></div>
+          <div class="stat-tile"><div class="stat-val">1.94 MB</div><div class="stat-lbl">Windows Engine</div></div>
+        </div>
+
+        <!-- Interactive Live Studio Showcase -->
+        <div class="showcase-wrap" id="showcase">
+          <div class="showcase-controls">
+            <span class="showcase-label">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--brand);" aria-hidden="true">
+                <path d="M12 2.5 14.3 9.2 21 11.5l-6.7 2.3L12 20.5l-2.3-6.7L3 11.5l6.7-2.3L12 2.5Z"></path>
+              </svg>
+              Try Bloom live — click accents, theme &amp; wallpapers
+            </span>
+            <div class="swatch-bar" role="group" aria-label="Live theme and accent switcher">
+              <button type="button" class="mood-dot active" data-accent="teal" title="Teal" aria-label="Teal accent"></button>
+              <button type="button" class="mood-dot" data-accent="mono" title="Monochrome" aria-label="Monochrome accent"></button>
+              <button type="button" class="mood-dot" data-accent="indigo" title="Indigo" aria-label="Indigo accent"></button>
+              <button type="button" class="mood-dot" data-accent="amber" title="Amber" aria-label="Amber accent"></button>
+              <button type="button" class="mood-dot" data-accent="rose" title="Rose" aria-label="Rose accent"></button>
+              <span class="mood-sep" aria-hidden="true"></span>
+              <button type="button" class="mood-theme-btn" id="siteThemeToggle">Light</button>
+            </div>
+          </div>
+
+          <div class="studio-sim">
+            <div class="studio-sim-glow" aria-hidden="true"></div>
+            <div class="sim-top">
+              <div class="sim-brand">
+                <img src="assets/icon.png" alt="Bloom" />
+                <span>Bloom Studio</span>
+                <span class="sim-pill"><span class="live-dot" style="width:6px;height:6px;box-shadow:none;"></span><span id="simStatusText">Live · Playing</span></span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="sim-pill" id="simEcoBtn">Eco</button>
+                <button type="button" class="sim-pill active" id="simSyncBtn">Sync All: On</button>
+              </div>
+            </div>
+
+            <div class="sim-body">
+              <div class="sim-hero">
+                <img id="simHeroImg" src="assets/cosmic/02_emerald_veil_preview.jpg" alt="Emerald Veil live preview" />
+                <div class="sim-scrim" aria-hidden="true"></div>
+                <div class="sim-overlay">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <span class="sim-chip-dark">Synced · Shared Decoder</span>
+                    <span class="sim-watermark">© BAS1C VISUALS</span>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
+                    <div>
+                      <div id="simHeroTitle" class="sim-hero-title">Emerald Veil</div>
+                      <div style="font-size:11px;color:rgba(255,255,255,0.72);">Encrypted Cosmic Vault · RAM Playback</div>
+                    </div>
+                    <span class="sim-chip-dark">60 FPS · D3D11</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sim-displays">
+                <div class="sim-disp-card">
+                  <img id="simDisp1Img" src="assets/cosmic/02_emerald_veil_preview.jpg" alt="" />
+                  <div>
+                    <div class="sim-disp-title">Display 1 · Primary</div>
+                    <div class="sim-disp-sub">2560×1600 · Live</div>
+                    <div class="sim-disp-sub" id="simDisp1Wp" style="color:var(--text-soft);">Emerald Veil</div>
+                  </div>
+                  <span class="sim-disp-dot" aria-hidden="true"></span>
+                </div>
+                <div class="sim-disp-card">
+                  <img id="simDisp2Img" src="assets/cosmic/02_emerald_veil_preview.jpg" alt="" />
+                  <div>
+                    <div class="sim-disp-title">Display 2</div>
+                    <div class="sim-disp-sub">1920×1080 · Live</div>
+                    <div class="sim-disp-sub" id="simDisp2Wp" style="color:var(--text-soft);">Emerald Veil</div>
+                  </div>
+                  <span class="sim-disp-dot" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="sim-picker" role="group" aria-label="Switch live wallpaper preview">
+              <button type="button" class="sim-thumb-btn" data-sim-idx="0">
+                <div class="sim-thumb-frame"><img src="assets/cosmic/01_crimson_supernova_preview.jpg" alt="Crimson Supernova" /></div>
+                <span class="sim-thumb-name">Crimson Supernova</span>
+              </button>
+              <button type="button" class="sim-thumb-btn active" data-sim-idx="1">
+                <div class="sim-thumb-frame"><img src="assets/cosmic/02_emerald_veil_preview.jpg" alt="Emerald Veil" /></div>
+                <span class="sim-thumb-name">Emerald Veil</span>
+              </button>
+              <button type="button" class="sim-thumb-btn" data-sim-idx="2">
+                <div class="sim-thumb-frame"><img src="assets/cosmic/03_gargantua_horizon_preview.jpg" alt="Gargantua Horizon" /></div>
+                <span class="sim-thumb-name">Gargantua Horizon</span>
+              </button>
+              <button type="button" class="sim-thumb-btn" data-sim-idx="3">
+                <div class="sim-thumb-frame"><img src="assets/cosmic/04_andromeda_spiral_preview.jpg" alt="Andromeda Spiral" /></div>
+                <span class="sim-thumb-name">Andromeda Spiral</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="ad-slot" data-slot="heroBanner"></div>
+      </div>
+    </section>
 
-        <div class="shot" id="videoFacade" role="button" tabindex="0" aria-label="Play Bloom Studio Launch Trailer on YouTube">
+    <!-- Launch Trailer -->
+    <section id="trailer" style="padding-top:24px;">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="eyebrow">Watch in Action</div>
+          <h2>48-second Launch Trailer</h2>
+          <p>Privacy-first click-to-load player — YouTube loads only when you press play.</p>
+        </div>
+        <div class="trailer-shell reveal" id="videoFacade" role="button" tabindex="0" aria-label="Play Bloom Studio Launch Trailer on YouTube">
           <img src="assets/preview.jpg" alt="Bloom Live Wallpaper Studio — Launch Trailer" />
           <span class="play-btn" aria-hidden="true">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
           </span>
         </div>
-        <div class="vid-cap">Watch the 48s Launch Trailer · <a href="https://youtu.be/nFUUwWm1064" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>
+        <div class="vid-cap">Bloom Studio Launch Trailer · © BAS1C VISUALS · <a href="https://youtu.be/nFUUwWm1064" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>
       </div>
-    </div>
+    </section>
 
+    <!-- Engine Footprint & Architecture -->
     <section id="features">
       <div class="wrap">
-        <div class="head">
-          <div class="eyebrow">Built Without Compromises</div>
-          <h2>Fast by architecture, honest about trade-offs</h2>
-          <p>No Electron runtime parked in RAM. Autopilot auto-pause ships enabled out of the box.</p>
+        <div class="sec-head reveal">
+          <div class="eyebrow">Architecture</div>
+          <h2>Fast by design, honest by default</h2>
+          <p>Zero Electron runtime parked in RAM. OS WebView2 mounts only while Studio is open and unloads on close.</p>
         </div>
+
+        <div class="compare-box reveal" aria-label="Binary footprint comparison">
+          <div class="bar-row">
+            <strong>Bloom Studio (Rust)</strong>
+            <div class="bar-track"><div class="bar-fill bloom"></div></div>
+            <strong style="text-align:right;color:var(--brand);">1.94 MB</strong>
+          </div>
+          <div class="bar-row">
+            <span style="color:var(--muted);">Typical Electron / Web-Wrapper App</span>
+            <div class="bar-track"><div class="bar-fill wrapper"></div></div>
+            <span style="text-align:right;color:var(--muted);">~150–300 MB</span>
+          </div>
+          <div class="bar-note">Executable package size comparison — illustrative range for bundled-browser desktop apps vs. Bloom's native Rust binary using system WebView2.</div>
+        </div>
+
         <div class="grid-3">
-          <div class="card"><h3>1.94 MB Native Rust</h3><p>Direct3D 11 + DirectComposition + Media Foundation + system TLS. WebView2 runs only while the Studio window is open.</p></div>
-          <div class="card"><h3>Per-Tier Offline Cosmic Vault</h3><p>Download <code>1K / 2K / 4K</code> once—each tier caches separately (<code>cosmic-*.bpk</code>) for instant offline switching and RAM-only playback.</p></div>
-          <div class="card"><h3>Single-Decode Sync All</h3><p>Drive multiple monitors from one shared video decoder with drag-to-display assignment—perfect sync at half the memory.</p></div>
-          <div class="card"><h3>Smart Auto-Pause</h3><p>Automatically pauses playback during fullscreen apps, workstation lock, or battery power using native Win32 &amp; WTS hooks.</p></div>
-          <div class="card"><h3>Adaptive Glow Bento UI</h3><p>Calm black &amp; white Adaptive Glow interface, Now Playing hero, borderless Collection shelf, and the Ceramic Bloom icon.</p></div>
-          <div class="card"><h3>3-Tier Wide-Codec Previews</h3><p>Instant <code>480×270</code> previews via Media Foundation out of the box—plus silent <code>ffmpeg</code> fallback for exotic codecs if installed.</p></div>
+          <div class="tile reveal">
+            <div class="tile-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+            </div>
+            <h3>1.94 MB Native Rust</h3>
+            <p>Direct3D 11, DirectComposition, Media Foundation, and native TLS — zero bundled Chromium weighing down your disk.</p>
+          </div>
+          <div class="tile reveal">
+            <div class="tile-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            </div>
+            <h3>Encrypted Offline Cosmic Vault</h3>
+            <p>Download <code>1K / 2K / 4K</code> once — each tier caches separately as <code>cosmic-*.bpk</code> and decrypts straight to RAM only.</p>
+          </div>
+          <div class="tile reveal">
+            <div class="tile-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2.5"></rect><path d="M8 21h8M12 17v4"></path></svg>
+            </div>
+            <h3>Single-Decode Sync All</h3>
+            <p>Drive multiple monitors from one shared video decoder with drag-to-display assignment and instant switching.</p>
+          </div>
+          <div class="tile reveal">
+            <div class="tile-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <h3>Autopilot Auto-Pause</h3>
+            <p>Pauses playback automatically on fullscreen games, workstation lock, or battery power via native Win32 &amp; WTS hooks.</p>
+          </div>
+          <div class="tile reveal">
+            <div class="tile-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"></path></svg>
+            </div>
+            <h3>Zero-Stroke Adaptive UI</h3>
+            <p>Calm Dark &amp; Light studio crafted with tonal layers, 5 accent moods, and zero CSS blur overhead for crisp 60 FPS.</p>
+          </div>
+          <div class="tile reveal">
+            <div class="tile-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            </div>
+            <h3>Verified Auto-Updater</h3>
+            <p>Quietly checks GitHub Releases with SHA-256 verification and automatic rollback before touching your installed binary.</p>
+          </div>
         </div>
 
         <div class="ad-slot" data-slot="midBanner"></div>
       </div>
     </section>
 
+    <!-- Watermarked Signature Cosmic Collection -->
     <section id="cosmic">
       <div class="wrap">
-        <div class="head">
-          <div class="eyebrow">Signature Cosmic Collection · © Bas1c Visuals</div>
-          <h2>Encrypted 1K, 2K &amp; 4K In-App Packs</h2>
-          <p id="cosmicSubMeta">Download your preferred tier directly inside Bloom Studio. Watermarked 960×540 previews below—zero-disk RAM playback in-app.</p>
+        <div class="sec-head reveal">
+          <div class="eyebrow">Signature Cosmic Collection · © BAS1C VISUALS</div>
+          <h2>Encrypted 1K, 2K &amp; 4K In-App Vault</h2>
+          <p id="cosmicSubMeta">Watermarked previews below — click any artwork to inspect. Raw video files never touch your disk.</p>
         </div>
-        <div class="grid-4">
-          <div class="cosmic-card"><img src="https://raw.githubusercontent.com/Bas1cVisuals/Bloom-Studio/main/.github/assets/cosmic-previews/01_crimson_supernova_preview.jpg" alt="Crimson Supernova" loading="lazy" /><div>Crimson Supernova <span>IN-HOUSE</span></div></div>
-          <div class="cosmic-card"><img src="https://raw.githubusercontent.com/Bas1cVisuals/Bloom-Studio/main/.github/assets/cosmic-previews/02_emerald_veil_preview.jpg" alt="Emerald Veil" loading="lazy" /><div>Emerald Veil <span>IN-HOUSE</span></div></div>
-          <div class="cosmic-card"><img src="https://raw.githubusercontent.com/Bas1cVisuals/Bloom-Studio/main/.github/assets/cosmic-previews/03_gargantua_horizon_preview.jpg" alt="Gargantua Horizon" loading="lazy" /><div>Gargantua Horizon <span>IN-HOUSE</span></div></div>
-          <div class="cosmic-card"><img src="https://raw.githubusercontent.com/Bas1cVisuals/Bloom-Studio/main/.github/assets/cosmic-previews/04_andromeda_spiral_preview.jpg" alt="Andromeda Spiral" loading="lazy" /><div>Andromeda Spiral <span>IN-HOUSE</span></div></div>
-          <div class="cosmic-card"><img src="https://raw.githubusercontent.com/Bas1cVisuals/Bloom-Studio/main/.github/assets/cosmic-previews/05_ice_cathedral_preview.jpg" alt="Ice Cathedral" loading="lazy" /><div>Ice Cathedral <span>IN-HOUSE</span></div></div>
-          <div class="cosmic-card"><img src="https://raw.githubusercontent.com/Bas1cVisuals/Bloom-Studio/main/.github/assets/cosmic-previews/06_einstein_ring_preview.jpg" alt="Einstein Ring" loading="lazy" /><div>Einstein Ring <span>IN-HOUSE</span></div></div>
-          <div class="cosmic-card"><img src="https://raw.githubusercontent.com/Bas1cVisuals/Bloom-Studio/main/.github/assets/cosmic-previews/07_amber_singularity_preview.jpg" alt="Amber Singularity" loading="lazy" /><div>Amber Singularity <span>IN-HOUSE</span></div></div>
-          <div class="cosmic-card"><img src="https://raw.githubusercontent.com/Bas1cVisuals/Bloom-Studio/main/.github/assets/cosmic-previews/08_cosmic_nebula_preview.jpg" alt="Cosmic Nebula" loading="lazy" /><div>Cosmic Nebula <span>IN-HOUSE</span></div></div>
+        <div class="cosmic-grid reveal">
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/01_crimson_supernova_preview.jpg" data-cosmic-name="Crimson Supernova">
+            <div class="cosmic-media">
+              <img src="assets/cosmic/01_crimson_supernova_preview.jpg" alt="Crimson Supernova — © BAS1C VISUALS" loading="lazy" />
+              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
+            </div>
+            <div class="cosmic-foot"><span>Crimson Supernova</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
+          </button>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/02_emerald_veil_preview.jpg" data-cosmic-name="Emerald Veil">
+            <div class="cosmic-media">
+              <img src="assets/cosmic/02_emerald_veil_preview.jpg" alt="Emerald Veil — © BAS1C VISUALS" loading="lazy" />
+              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
+            </div>
+            <div class="cosmic-foot"><span>Emerald Veil</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
+          </button>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/03_gargantua_horizon_preview.jpg" data-cosmic-name="Gargantua Horizon">
+            <div class="cosmic-media">
+              <img src="assets/cosmic/03_gargantua_horizon_preview.jpg" alt="Gargantua Horizon — © BAS1C VISUALS" loading="lazy" />
+              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
+            </div>
+            <div class="cosmic-foot"><span>Gargantua Horizon</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
+          </button>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/04_andromeda_spiral_preview.jpg" data-cosmic-name="Andromeda Spiral">
+            <div class="cosmic-media">
+              <img src="assets/cosmic/04_andromeda_spiral_preview.jpg" alt="Andromeda Spiral — © BAS1C VISUALS" loading="lazy" />
+              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
+            </div>
+            <div class="cosmic-foot"><span>Andromeda Spiral</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
+          </button>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/05_ice_cathedral_preview.jpg" data-cosmic-name="Ice Cathedral">
+            <div class="cosmic-media">
+              <img src="assets/cosmic/05_ice_cathedral_preview.jpg" alt="Ice Cathedral — © BAS1C VISUALS" loading="lazy" />
+              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
+            </div>
+            <div class="cosmic-foot"><span>Ice Cathedral</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
+          </button>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/06_einstein_ring_preview.jpg" data-cosmic-name="Einstein Ring">
+            <div class="cosmic-media">
+              <img src="assets/cosmic/06_einstein_ring_preview.jpg" alt="Einstein Ring — © BAS1C VISUALS" loading="lazy" />
+              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
+            </div>
+            <div class="cosmic-foot"><span>Einstein Ring</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
+          </button>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/07_amber_singularity_preview.jpg" data-cosmic-name="Amber Singularity">
+            <div class="cosmic-media">
+              <img src="assets/cosmic/07_amber_singularity_preview.jpg" alt="Amber Singularity — © BAS1C VISUALS" loading="lazy" />
+              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
+            </div>
+            <div class="cosmic-foot"><span>Amber Singularity</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
+          </button>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/08_cosmic_nebula_preview.jpg" data-cosmic-name="Cosmic Nebula">
+            <div class="cosmic-media">
+              <img src="assets/cosmic/08_cosmic_nebula_preview.jpg" alt="Cosmic Nebula — © BAS1C VISUALS" loading="lazy" />
+              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
+            </div>
+            <div class="cosmic-foot"><span>Cosmic Nebula</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
+          </button>
         </div>
+        <p id="cosmicPacksMeta" style="text-align:center;margin-top:16px;font-size:12.5px;color:var(--muted);">Encrypted Cosmic Packs (1K · 2K · 4K) download inside Bloom Studio and cache separately for instant offline switching.</p>
       </div>
     </section>
 
+    <!-- 4-Step Quick Start -->
     <section id="howto">
       <div class="wrap">
-        <div class="head">
+        <div class="sec-head reveal">
           <div class="eyebrow">Quick Start</div>
-          <h2>Up and running in 4 steps</h2>
+          <h2>Running in four steps</h2>
         </div>
-        <div class="steps">
-          <div class="card"><div class="step-num">STEP 01</div><h3>Download &amp; Install</h3><p>Click the auto-detected installer above (or grab the portable EXE) and launch Bloom Studio.</p></div>
-          <div class="card"><div class="step-num">STEP 02</div><h3>Get Cosmic 1K / 2K / 4K</h3><p>Inside the Collection bar, click <strong>1K</strong>, <strong>2K</strong>, or <strong>4K</strong> next to <em>Cosmic</em> to download &amp; unlock all 8 live packs in RAM.</p></div>
-          <div class="card"><div class="step-num">STEP 03</div><h3>Add &amp; Drag to Displays</h3><p>Drop your own <code>MP4/WebM/MKV/PNG/JPG</code> files, then toggle <strong>Sync All</strong> or drag cards straight onto Display 1 or 2.</p></div>
-          <div class="card"><div class="step-num">STEP 04</div><h3>Close to Tray</h3><p>Press <code>Space</code> to pause, <code>M</code> to mute, <code>G</code> for Eco 30 FPS—and close the window to unload WebView2 completely.</p></div>
+        <div class="grid-4 reveal">
+          <div class="tile"><div class="step-num">STEP 01</div><h3>Install or Run Portable</h3><p>Grab the auto-detected installer above or the ~1.9 MB portable EXE.</p></div>
+          <div class="tile"><div class="step-num">STEP 02</div><h3>Choose Your Mood</h3><p>Pick Dark or Light, one of 5 accents, and your autopilot preset in setup.</p></div>
+          <div class="tile"><div class="step-num">STEP 03</div><h3>Add Media or Cosmic</h3><p>Drop your own <code>MP4/WebM/MKV/PNG</code> files or unlock <code>1K/2K/4K</code> Cosmic Packs.</p></div>
+          <div class="tile"><div class="step-num">STEP 04</div><h3>Close to Tray</h3><p>Use <code>Space</code> pause, <code>M</code> mute, <code>G</code> Eco 30 FPS — closing frees WebView2 RAM.</p></div>
         </div>
       </div>
     </section>
 
+    <!-- Cross-Platform Downloads -->
     <section id="download">
       <div class="wrap">
-        <div class="head">
-          <div class="eyebrow">Cross-Platform Releases</div>
-          <h2>Download Bloom Studio <span id="dlVer">v2.2.0</span></h2>
-          <p>Automatically synced with GitHub Releases · <code>SHA256SUMS.txt</code> included on every build.</p>
+        <div class="sec-head reveal">
+          <div class="eyebrow">Releases</div>
+          <h2>Download Bloom Studio <span id="dlVer">v2.2.2</span></h2>
+          <p>Auto-synced with GitHub Releases · <code>SHA256SUMS.txt</code> included on every release.</p>
         </div>
-        <div class="table-wrap">
+        <div class="dl-wrap reveal">
           <table>
-            <thead><tr><th>Platform</th><th>Architecture</th><th>Recommended Installer</th><th>Portable</th></tr></thead>
+            <thead><tr><th>Platform</th><th>Arch</th><th>Installer</th><th>Portable</th></tr></thead>
             <tbody>
-              <tr data-plat="win-x64"><td><strong>Windows 10 / 11</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>x86_64</code></td><td><a id="dl-win-x64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe">BloomStudio-Setup-x86_64.exe</a></td><td><a id="dl-win-x64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe">Portable EXE</a></td></tr>
-              <tr data-plat="win-arm64"><td><strong>Windows 11 on ARM</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-win-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-arm64.exe">BloomStudio-Setup-arm64.exe</a></td><td><a id="dl-win-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-arm64.exe">Portable EXE</a></td></tr>
-              <tr data-plat="linux-x64"><td><strong>Ubuntu / Debian</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>x86_64</code></td><td><a id="dl-linux-x64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.deb</code> Package</a></td><td><a id="dl-linux-x64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-x86_64.tar.gz"><code>.tar.gz</code> Archive</a></td></tr>
-              <tr data-plat="linux-arm64"><td><strong>Linux ARM64</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-linux-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest"><code>.deb</code> Package</a></td><td><a id="dl-linux-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-arm64.tar.gz"><code>.tar.gz</code> Archive</a></td></tr>
-              <tr data-plat="mac-arm64"><td><strong>macOS</strong> <span class="ver plat-tag" style="display:none;margin-left:6px;border-color:rgba(52,211,153,0.4);color:#34d399;">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-mac-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BoomStudio-macOS-arm64.dmg">BoomStudio-macOS-arm64.dmg</a></td><td><a id="dl-mac-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-macos-arm64.tar.gz"><code>.tar.gz</code> Archive</a></td></tr>
+              <tr data-plat="win-x64"><td><strong>Windows 10 / 11</strong><span class="plat-tag">Detected</span></td><td><code>x86_64</code></td><td><a id="dl-win-x64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe">BloomStudio-Setup-x86_64.exe</a></td><td><a id="dl-win-x64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe">Portable EXE</a></td></tr>
+              <tr data-plat="win-arm64"><td><strong>Windows 11 on ARM</strong><span class="plat-tag">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-win-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-arm64.exe">BloomStudio-Setup-arm64.exe</a></td><td><a id="dl-win-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-arm64.exe">Portable EXE</a></td></tr>
+              <tr data-plat="linux-x64"><td><strong>Ubuntu / Debian</strong><span class="plat-tag">Detected</span></td><td><code>x86_64</code></td><td><a id="dl-linux-x64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest">.deb Package</a></td><td><a id="dl-linux-x64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-x86_64.tar.gz">.tar.gz Archive</a></td></tr>
+              <tr data-plat="linux-arm64"><td><strong>Linux ARM64</strong><span class="plat-tag">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-linux-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest">.deb Package</a></td><td><a id="dl-linux-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-arm64.tar.gz">.tar.gz Archive</a></td></tr>
+              <tr data-plat="mac-arm64"><td><strong>macOS</strong><span class="plat-tag">Detected</span></td><td><code>ARM64</code></td><td><a id="dl-mac-arm64-inst" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BoomStudio-macOS-arm64.dmg">BoomStudio-macOS-arm64.dmg</a></td><td><a id="dl-mac-arm64-port" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-macos-arm64.tar.gz">.tar.gz Archive</a></td></tr>
             </tbody>
           </table>
         </div>
-        <p id="cosmicPacksMeta" style="text-align:center;margin-top:14px;font-size:12.5px;color:var(--dim);">In-app Encrypted Cosmic Packs (1K · 2K · 4K) download directly inside Bloom Studio with zero-disk RAM playback.</p>
       </div>
     </section>
 
+    <!-- Evolution Story -->
     <section id="story">
       <div class="wrap">
-        <div class="head">
-          <div class="eyebrow">Evolution</div>
+        <div class="sec-head reveal">
+          <div class="eyebrow">Origin</div>
           <h2>How Boom became Bloom</h2>
         </div>
-        <div class="grid-4">
-          <div class="card"><h3>01 · Aura Paper</h3><p>Proved native Rust + D3D11 + DirectComposition live wallpapers could unload their UI cleanly on close.</p></div>
-          <div class="card"><h3>02 · Boom Studio (v1.0–1.1)</h3><p>Added 3-tier previews, automatic <code>trim_memory()</code>, real installers, and the shared single-decode multi-monitor engine.</p></div>
-          <div class="card"><h3>03 · Bloom Studio (v2.0–2.1)</h3><p>Sculpted Ceramic Bloom icon, Adaptive Glow Bento Dashboard, and drag-to-display monitor assignment.</p></div>
-          <div class="card"><h3>04 · Cosmic Vault (v2.2.0)</h3><p>Encrypted <code>1K/2K/4K</code> Cosmic Packs with zero-disk RAM playback, cache-busted WebView2 UI, and this auto-detecting website.</p></div>
+        <div class="grid-4 reveal">
+          <div class="tile"><div class="step-num">01 · AURA PAPER</div><h3>The Proof</h3><p>Proved native Rust + D3D11 + DirectComposition live wallpapers could destroy their UI completely on close.</p></div>
+          <div class="tile"><div class="step-num">02 · BOOM STUDIO</div><h3>The Engine</h3><p>Added shared single-decode multi-monitor sync, 3-tier previews, automatic memory trimming, and installers.</p></div>
+          <div class="tile"><div class="step-num">03 · BLOOM STUDIO</div><h3>The Craft</h3><p>Sculpted Ceramic Bloom icon, Adaptive Glow Bento dashboard, drag-to-display cards, and calm black/white themes.</p></div>
+          <div class="tile"><div class="step-num">04 · COSMIC VAULT</div><h3>The Polish</h3><p>Encrypted 1K/2K/4K Cosmic Packs, signed auto-updates, zero-stroke UI, and live interactive product showcase.</p></div>
         </div>
       </div>
     </section>
 
-    <section id="faq" style="max-width:820px;margin:0 auto;">
+    <!-- FAQ -->
+    <section id="faq">
       <div class="wrap">
-        <div class="head"><h2>Quick FAQ</h2></div>
-        <details><summary>Does Bloom Studio use Electron?</summary><p>No — it is a 1.94 MB native Rust binary. WebView2 runs only while the Studio window is open and is destroyed on close.</p></details>
-        <details><summary>Do I have to re-download Cosmic 1K / 2K / 4K every time?</summary><p>No. Each tier you download caches separately in <code>%LOCALAPPDATA%\Aurapaper\cosmic-{1k,2k,4k}.bpk</code>. Switching back to a downloaded tier is instant and offline (up to 227 MB if you cache all three).</p></details>
-        <details><summary>Why does Windows show SmartScreen?</summary><p>Releases are currently unsigned indie builds. Every release publishes <code>SHA256SUMS.txt</code> so you can verify file integrity directly.</p></details>
-        <details><summary>Does it affect gaming FPS?</summary><p>Fullscreen auto-pause and battery auto-pause are enabled by default using native Win32 &amp; WTS hooks. Static wallpapers use 0% GPU.</p></details>
-        <details><summary>Do I need to install FFmpeg?</summary><p>No. Windows Media Foundation handles common formats out of the box; if <code>ffmpeg</code> is already on PATH, Bloom uses it silently as a fallback for exotic preview codecs.</p></details>
+        <div class="sec-head reveal">
+          <div class="eyebrow">FAQ</div>
+          <h2>Honest answers</h2>
+        </div>
+        <div class="faq-list reveal">
+          <details><summary>Does Bloom Studio use Electron?</summary><p>No. It is a 1.94 MB native Rust binary using OS WebView2 only while the Studio window is open — closing releases UI memory completely.</p></details>
+          <details><summary>Do I have to re-download Cosmic 1K / 2K / 4K each time?</summary><p>No. Each tier caches separately in <code>%LOCALAPPDATA%\Aurapaper\cosmic-{1k,2k,4k}.bpk</code> so switching between downloaded tiers is instant and offline.</p></details>
+          <details><summary>Does it auto-apply a wallpaper when I open it?</summary><p>Not in the upcoming release — you stay in control and choose when to apply your own media or a Cosmic Pack.</p></details>
+          <details><summary>Why does Windows show SmartScreen?</summary><p>Releases are currently unsigned indie builds. Every release publishes <code>SHA256SUMS.txt</code> so you can verify file integrity directly.</p></details>
+          <details><summary>Does it affect gaming FPS?</summary><p>Fullscreen and battery auto-pause ship enabled by default via native Win32 &amp; WTS hooks. Static wallpapers use 0% GPU.</p></details>
+        </div>
       </div>
     </section>
 
-    <section id="support" style="padding-top:10px;">
+    <!-- Support / UPI -->
+    <section id="support" style="padding-top:20px;">
       <div class="wrap">
-        <div class="head">
-          <div class="eyebrow" style="color:#2dd4bf;">Support Development</div>
+        <div class="sec-head reveal">
+          <div class="eyebrow">Support Independent Craft</div>
           <h2>Keep Bloom Studio free &amp; open source</h2>
-          <p>Built independently by <strong>Bas1c Visuals</strong> (Ritesh Bera). Optional support funds domain hosting, Windows code signing, and ongoing releases.</p>
+          <p>Built independently by <strong>BAS1C VISUALS</strong> (Ritesh Bera). Optional tips fund hosting, Windows code signing, and ongoing releases.</p>
         </div>
-        <div class="upi-grid">
+        <div class="upi-grid reveal">
           <div class="upi-card">
-            <h3 style="margin:0 0 3px;font-size:17px;">Donate via UPI</h3>
-            <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted);">Instant &amp; direct — works with any UPI app in India.</p>
+            <h3 style="margin:0 0 3px;font-size:18px;">Donate via UPI</h3>
+            <p style="margin:0 0 14px;font-size:13px;color:var(--muted);">Instant &amp; direct — works with GPay, PhonePe, Paytm, or any UPI app in India.</p>
             <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);font-weight:700;">Choose an amount</div>
-            <div class="upi-amounts" id="upiAmounts">
+            <div class="upi-amounts">
               <button type="button" class="upi-amt" data-amt="10">₹10</button>
               <button type="button" class="upi-amt" data-amt="50">₹50</button>
               <button type="button" class="upi-amt active" data-amt="100">₹100</button>
@@ -344,7 +452,7 @@
               <button type="button" id="upiCopyBtn" class="btn btn-sm">Copy</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a id="upiPayBtn" href="upi://pay?pa=riteshbera@kotakbank&amp;pn=Ritesh%20Bera&amp;am=100&amp;cu=INR&amp;tn=Bloom%20Studio" class="btn btn-primary" style="flex:1;min-width:190px;">Open UPI App &amp; Pay ₹100</a>
+              <a id="upiPayBtn" href="upi://pay?pa=riteshbera@kotakbank&amp;pn=Ritesh%20Bera&amp;am=100&amp;cu=INR&amp;tn=Bloom%20Studio" class="btn btn-brand" style="flex:1;min-width:190px;">Open UPI App &amp; Pay ₹100</a>
               <button type="button" id="upiQrToggle" class="btn">Show QR Code</button>
             </div>
             <div id="upiQrBox" class="upi-qr">
@@ -354,18 +462,27 @@
           </div>
           <div style="display:flex;flex-direction:column;gap:14px;">
             <div class="upi-card">
-              <h3 style="margin:0 0 4px;font-size:15.5px;">Where your support goes</h3>
-              <div class="upi-list">
-                <div class="upi-item"><h4>Domain &amp; hosting</h4><p>Keeps <code>bas1cvisuals.online</code> and project docs online.</p></div>
-                <div class="upi-item"><h4>Windows code signing</h4><p>Works toward removing the SmartScreen warning on installers.</p></div>
-                <div class="upi-item"><h4>Bloom Studio &amp; open tools</h4><p>Funds Cosmic Packs, Linux/macOS polish, and future native shaders.</p></div>
+              <h3 style="margin:0 0 4px;font-size:16px;">Where your support goes</h3>
+              <div class="info-list">
+                <div class="info-item">
+                  <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></div>
+                  <div><h4>Domain &amp; hosting</h4><p>Keeps <code>bas1cvisuals.online</code> &amp; release docs online.</p></div>
+                </div>
+                <div class="info-item">
+                  <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></div>
+                  <div><h4>Windows code signing</h4><p>Works toward removing the SmartScreen prompt on installers.</p></div>
+                </div>
+                <div class="info-item">
+                  <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 14.3 9.2 21 11.5l-6.7 2.3L12 20.5l-2.3-6.7L3 11.5l6.7-2.3L12 2.5Z"></path></svg></div>
+                  <div><h4>Cosmic Packs &amp; native tools</h4><p>Funds future live shader packs, Linux/macOS polish &amp; free utilities.</p></div>
+                </div>
               </div>
             </div>
             <div class="upi-card">
-              <h3 style="margin:0 0 6px;font-size:15.5px;">Outside India?</h3>
-              <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted);">Support globally via Patreon or GitHub Sponsors.</p>
+              <h3 style="margin:0 0 6px;font-size:16px;">Outside India?</h3>
+              <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Support globally via Patreon or GitHub Sponsors.</p>
               <div style="display:flex;flex-direction:column;gap:8px;">
-                <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sponsor">♥ Support on Patreon</a>
+                <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sponsor">Support on Patreon</a>
                 <a href="https://github.com/sponsors/Bas1cVisuals" target="_blank" rel="noopener noreferrer" class="btn">GitHub Sponsors (@Bas1cVisuals)</a>
               </div>
             </div>
@@ -377,7 +494,7 @@
 
   <footer>
     <div class="wrap foot">
-      <span>© 2026 Bloom Studio · BAS1C VISUALS · MIT License</span>
+      <span>© 2026 Bloom Studio · <strong>BAS1C VISUALS</strong> · MIT License</span>
       <div class="foot-links">
         <a href="https://bas1cvisuals.online/apps">All Apps</a>
         <a href="https://omnigrab.bas1cvisuals.online/">OmniGrab</a>
@@ -389,23 +506,45 @@
     </div>
   </footer>
 
-  <div class="lightbox" id="lb"><img src="assets/preview.jpg" alt="Bloom Studio Full Preview" /></div>
+  <!-- Watermarked Cosmic Preview Lightbox -->
+  <div class="lightbox" id="cosmicLb" role="dialog" aria-modal="true" aria-label="Cosmic wallpaper preview">
+    <div class="lb-card">
+      <button type="button" class="lb-close" id="lbClose" aria-label="Close">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+      <div class="lb-media">
+        <img id="lbImg" src="" alt="" />
+        <div class="lb-wm-diag">© BAS1C VISUALS · IN-APP VAULT</div>
+      </div>
+      <div class="lb-bar">
+        <div>
+          <strong id="lbTitle" style="font-size:15px;">Cosmic Preview</strong>
+          <div style="font-size:11.5px;color:#a1a1aa;">Watermarked reference preview · Unlock 1K / 2K / 4K encrypted inside Bloom Studio</div>
+        </div>
+        <a href="#download" class="btn btn-brand btn-sm">Get Bloom Studio</a>
+      </div>
+    </div>
+  </div>
 
-  <!-- Floating Support Popup Card (matches Bas1c Visuals pattern) -->
+  <!-- Floating Support Popup -->
   <aside class="sup-pop" id="supportPopup" hidden aria-label="Support Bloom Studio">
-    <button type="button" class="sup-pop-x" id="supPopClose" aria-label="Dismiss">×</button>
+    <button type="button" class="sup-pop-x" id="supPopClose" aria-label="Dismiss">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+    </button>
     <div class="sup-pop-head">
-      <div class="sup-pop-cup" aria-hidden="true">☕</div>
+      <div class="sup-pop-cup" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.2-8.4C1 9.5 2.7 5.5 6.8 5.5c2 0 3.7 1.1 5.2 2.8 1.5-1.7 3.2-2.8 5.2-2.8 4.1 0 5.8 4 4 7.1C19 16.5 12 21 12 21Z"></path></svg>
+      </div>
       <div>
         <h3>Enjoying Bloom Studio?</h3>
         <p>Help keep it free &amp; open source</p>
       </div>
     </div>
-    <p class="sup-pop-body">
-      Bloom Studio is 100% free. If it made your desktop faster &amp; cleaner, consider supporting via <strong>Patreon</strong> or a quick <strong>UPI</strong> tip — it helps fund code signing &amp; future releases!
-    </p>
-    <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="sup-btn sup-btn-patreon">♥ Support on Patreon</a>
-    <a href="donate.html" class="sup-btn sup-btn-upi">⚡ Donate via UPI (India)</a>
+    <p class="sup-pop-body">If Bloom made your desktop faster and cleaner, consider supporting via Patreon or a quick UPI tip — funds code signing &amp; future releases.</p>
+    <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:8px;">
+      <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sponsor btn-sm">Support on Patreon</a>
+      <a href="donate.html" class="btn btn-brand btn-sm">Donate via UPI (India)</a>
+    </div>
     <div class="sup-pop-id">
       <span>riteshbera@kotakbank</span>
       <button type="button" id="supPopCopy">Copy</button>
@@ -413,334 +552,7 @@
     <button type="button" class="sup-pop-no" id="supPopNo">No thanks</button>
   </aside>
 
-  <script src="assets/ads-config.js"></script>
-  <script>
-    (function () {
-      const lb = document.getElementById("lb");
-      const videoFacade = document.getElementById("videoFacade");
-      if (videoFacade) {
-        const loadVideo = () => {
-          if (videoFacade.dataset.loaded) return;
-          videoFacade.dataset.loaded = "1";
-          videoFacade.style.cursor = "default";
-          videoFacade.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/nFUUwWm1064?autoplay=1&rel=0" title="Bloom Live Wallpaper Studio Launch Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
-        };
-        videoFacade.addEventListener("click", loadVideo);
-        videoFacade.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); loadVideo(); }
-        });
-      }
-      if (lb) {
-        lb.addEventListener("click", () => lb.classList.remove("open"));
-        document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
-      }
-
-      // Automatic OS & architecture detection + cached live GitHub Releases sync
-      const fmtMb = (b) => `${(b / 1048576).toFixed(1)} MB`;
-      const PLATFORMS = {
-        "win-x64": {
-          label: "Windows (x64)",
-          instLabel: "Windows Installer (x64)",
-          portLabel: "Portable EXE",
-          instRe: /BloomStudio-Setup-x86_64\.exe$/i,
-          portRe: /Bloom-Studio-windows-x86_64\.exe$/i,
-        },
-        "win-arm64": {
-          label: "Windows (ARM64)",
-          instLabel: "Windows Installer (ARM64)",
-          portLabel: "Portable EXE",
-          instRe: /BloomStudio-Setup-arm64\.exe$/i,
-          portRe: /Bloom-Studio-windows-arm64\.exe$/i,
-        },
-        "linux-x64": {
-          label: "Linux (x86_64)",
-          instLabel: "Linux .deb (amd64)",
-          portLabel: "Linux .tar.gz",
-          instRe: /_amd64\.deb$/i,
-          portRe: /linux-x86_64\.tar\.gz$/i,
-        },
-        "linux-arm64": {
-          label: "Linux (ARM64)",
-          instLabel: "Linux .deb (arm64)",
-          portLabel: "Linux .tar.gz",
-          instRe: /_arm64\.deb$/i,
-          portRe: /linux-arm64\.tar\.gz$/i,
-        },
-        "mac-arm64": {
-          label: "macOS (Apple Silicon)",
-          instLabel: "macOS .dmg (ARM64)",
-          portLabel: "macOS .tar.gz",
-          instRe: /macOS-arm64\.dmg$/i,
-          portRe: /macos-arm64\.tar\.gz$/i,
-        },
-      };
-
-      async function detectPlatform() {
-        let ua = (navigator.userAgent || "").toLowerCase();
-        let arch = "";
-        let plat = "";
-        try {
-          if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
-            const hi = await navigator.userAgentData.getHighEntropyValues(["architecture", "platform"]);
-            arch = (hi.architecture || "").toLowerCase();
-            plat = (hi.platform || "").toLowerCase();
-          }
-        } catch {}
-        const isArm = /arm|aarch64/.test(arch) || /aarch64|arm64/.test(ua);
-        if (plat.includes("mac") || ua.includes("mac os")) return "mac-arm64";
-        if (plat.includes("linux") || (ua.includes("linux") && !ua.includes("android"))) {
-          return isArm ? "linux-arm64" : "linux-x64";
-        }
-        return isArm ? "win-arm64" : "win-x64";
-      }
-
-      async function fetchJsonCached(key, url, ttlMs) {
-        try {
-          const raw = sessionStorage.getItem(key);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Date.now() - parsed.t < ttlMs) return parsed.d;
-          }
-        } catch {}
-        const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
-        if (!res.ok) return null;
-        const data = await res.json();
-        try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data })); } catch {}
-        return data;
-      }
-
-      function applyRelease(platKey, rel) {
-        const meta = PLATFORMS[platKey] || PLATFORMS["win-x64"];
-        const hint = document.getElementById("detectedHint");
-        if (hint) hint.textContent = `Detected: ${meta.label}`;
-        document.querySelectorAll(`tr[data-plat="${platKey}"]`).forEach((row) => {
-          row.style.background = "rgba(52, 211, 153, 0.05)";
-          const tag = row.querySelector(".plat-tag");
-          if (tag) tag.style.display = "inline-block";
-        });
-
-        const setupBtn = document.getElementById("setupBtn");
-        const portBtn = document.getElementById("portableBtn");
-        setupBtn.textContent = `Download ${meta.instLabel}`;
-        portBtn.textContent = meta.portLabel;
-
-        const assets = (rel && Array.isArray(rel.assets)) ? rel.assets : [];
-        if (rel && rel.tag_name) {
-          document.getElementById("navVer").textContent = rel.tag_name;
-          document.getElementById("dlVer").textContent = rel.tag_name;
-        }
-
-        // Update every table row with exact filenames & live sizes
-        Object.entries(PLATFORMS).forEach(([k, p]) => {
-          const inst = assets.find((a) => p.instRe.test(a.name || ""));
-          const port = assets.find((a) => p.portRe.test(a.name || ""));
-          const instEl = document.getElementById(`dl-${k}-inst`);
-          const portEl = document.getElementById(`dl-${k}-port`);
-          if (inst && instEl && inst.browser_download_url) {
-            instEl.href = inst.browser_download_url;
-            instEl.textContent = `${inst.name} (${fmtMb(inst.size || 0)})`;
-          }
-          if (port && portEl && port.browser_download_url) {
-            portEl.href = port.browser_download_url;
-            portEl.textContent = `${port.name} (${fmtMb(port.size || 0)})`;
-          }
-        });
-
-        // Update primary hero CTAs to match visitor OS/architecture
-        const pInst = assets.find((a) => meta.instRe.test(a.name || ""));
-        const pPort = assets.find((a) => meta.portRe.test(a.name || ""));
-        const verTag = (rel && rel.tag_name) ? `${rel.tag_name} ` : "";
-        if (pInst && pInst.browser_download_url) {
-          setupBtn.href = pInst.browser_download_url;
-          setupBtn.textContent = `Download ${verTag}${meta.instLabel} (${fmtMb(pInst.size || 0)})`;
-        } else {
-          const fallbackInst = document.getElementById(`dl-${platKey}-inst`);
-          if (fallbackInst) setupBtn.href = fallbackInst.href;
-        }
-        if (pPort && pPort.browser_download_url) {
-          portBtn.href = pPort.browser_download_url;
-          portBtn.textContent = `${meta.portLabel} (${fmtMb(pPort.size || 0)})`;
-        } else {
-          const fallbackPort = document.getElementById(`dl-${platKey}-port`);
-          if (fallbackPort) portBtn.href = fallbackPort.href;
-        }
-      }
-
-      detectPlatform().then(async (platKey) => {
-        applyRelease(platKey, null);
-        const rel = await fetchJsonCached(
-          "bloom_latest_rel",
-          "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases/latest",
-          10 * 60 * 1000
-        ).catch(() => null);
-        if (rel) {
-          applyRelease(platKey, rel);
-          const sv = document.getElementById("statVer");
-          if (sv && rel.tag_name) sv.textContent = rel.tag_name;
-        }
-
-        // Live GitHub Stars + Total Downloads stats (cached 15m)
-        fetchJsonCached(
-          "bloom_repo_meta",
-          "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio",
-          15 * 60 * 1000
-        ).then((repo) => {
-          const st = document.getElementById("statStars");
-          if (st && repo && typeof repo.stargazers_count === "number") {
-            st.textContent = repo.stargazers_count.toLocaleString();
-          }
-        }).catch(() => {});
-
-        fetchJsonCached(
-          "bloom_all_rels",
-          "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases?per_page=30",
-          15 * 60 * 1000
-        ).then((rels) => {
-          const dl = document.getElementById("statDownloads");
-          if (dl && Array.isArray(rels)) {
-            const total = rels.reduce((sum, r) => sum + ((r.assets || []).reduce((s, a) => s + (a.download_count || 0), 0)), 0);
-            dl.textContent = total.toLocaleString();
-          }
-        }).catch(() => {});
-
-        const cosmic = await fetchJsonCached(
-          "bloom_cosmic_rel",
-          "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases/tags/cosmic-pack-v1",
-          30 * 60 * 1000
-        ).catch(() => null);
-        if (cosmic && Array.isArray(cosmic.assets)) {
-          const parts = ["1k", "2k", "4k"]
-            .map((t) => {
-              const a = cosmic.assets.find((x) => (x.name || "").toLowerCase() === `cosmic-${t}.bpk`);
-              return a ? `${t.toUpperCase()} (${fmtMb(a.size || 0)})` : null;
-            })
-            .filter(Boolean);
-          const el = document.getElementById("cosmicPacksMeta");
-          const sub = document.getElementById("cosmicSubMeta");
-          if (parts.length > 0) {
-            const msg = `In-app Encrypted Cosmic Packs: ${parts.join(" · ")} — zero-disk RAM playback inside Bloom Studio.`;
-            if (el) el.textContent = msg;
-            if (sub) sub.textContent = `Live pack sizes: ${parts.join(" · ")}. Watermarked 960×540 previews below—zero-disk RAM playback inside Bloom Studio.`;
-          }
-        }
-      });
-
-      // UPI donation controls (amount, deep link, clipboard copy, dynamic QR)
-      const UPI_ID = "riteshbera@kotakbank";
-      const UPI_NAME = "Ritesh Bera";
-      let upiAmt = 100;
-      const upiPayBtn = document.getElementById("upiPayBtn");
-      const upiCustom = document.getElementById("upiCustom");
-      const upiCopyBtn = document.getElementById("upiCopyBtn");
-      const upiQrToggle = document.getElementById("upiQrToggle");
-      const upiQrBox = document.getElementById("upiQrBox");
-      const upiQrImg = document.getElementById("upiQrImg");
-
-      function updateUpiUi() {
-        const amt = Math.max(1, Math.round(Number(upiAmt) || 100));
-        const uri = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&am=${amt}&cu=INR&tn=${encodeURIComponent("Bloom Studio")}`;
-        if (upiPayBtn) {
-          upiPayBtn.href = uri;
-          upiPayBtn.textContent = `Open UPI App & Pay ₹${amt}`;
-        }
-        if (upiQrBox && upiQrBox.classList.contains("open") && upiQrImg) {
-          upiQrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(uri)}`;
-        }
-      }
-
-      document.querySelectorAll(".upi-amt").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".upi-amt").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          upiAmt = Number(btn.getAttribute("data-amt")) || 100;
-          if (upiCustom) upiCustom.value = "";
-          updateUpiUi();
-        });
-      });
-
-      if (upiCustom) {
-        upiCustom.addEventListener("input", () => {
-          const val = Number(upiCustom.value);
-          if (val >= 1) {
-            document.querySelectorAll(".upi-amt").forEach((b) => b.classList.remove("active"));
-            upiAmt = Math.round(val);
-            updateUpiUi();
-          }
-        });
-      }
-
-      if (upiCopyBtn) {
-        upiCopyBtn.addEventListener("click", () => {
-          navigator.clipboard?.writeText(UPI_ID).then(() => {
-            upiCopyBtn.textContent = "Copied!";
-            setTimeout(() => { upiCopyBtn.textContent = "Copy"; }, 1800);
-          }).catch(() => {});
-        });
-      }
-
-      if (upiQrToggle && upiQrBox) {
-        upiQrToggle.addEventListener("click", () => {
-          const open = upiQrBox.classList.toggle("open");
-          upiQrToggle.textContent = open ? "Hide QR Code" : "Show QR Code";
-          if (open) updateUpiUi();
-        });
-      }
-
-      // Dismissible floating support popup (shows after 6s unless dismissed)
-      const supPop = document.getElementById("supportPopup");
-      const supDismissKey = "bloom_sup_pop_dismissed_v1";
-      const dismissPop = () => {
-        if (supPop) supPop.setAttribute("hidden", "");
-        try { localStorage.setItem(supDismissKey, "1"); } catch {}
-      };
-      if (supPop && !localStorage.getItem(supDismissKey)) {
-        setTimeout(() => supPop.removeAttribute("hidden"), 6000);
-      }
-      document.getElementById("supPopClose")?.addEventListener("click", dismissPop);
-      document.getElementById("supPopNo")?.addEventListener("click", dismissPop);
-      document.getElementById("supPopCopy")?.addEventListener("click", (e) => {
-        const b = e.currentTarget;
-        navigator.clipboard?.writeText("riteshbera@kotakbank").then(() => {
-          b.textContent = "Copied!";
-          setTimeout(() => { b.textContent = "Copy"; }, 1800);
-        }).catch(() => {});
-      });
-
-      // Sponsor / AdSense slots
-      const cfg = window.BLOOM_ADS || { enabled: false };
-      document.querySelectorAll(".ad-slot[data-slot]").forEach((el) => {
-        const meta = (cfg.slots && cfg.slots[el.getAttribute("data-slot")]) || {};
-        if (cfg.enabled && cfg.publisherId && !cfg.publisherId.includes("0000000000000000")) {
-          if (!document.getElementById("adsense-sdk")) {
-            const s = document.createElement("script");
-            s.id = "adsense-sdk";
-            s.async = true;
-            s.crossOrigin = "anonymous";
-            s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(cfg.publisherId)}`;
-            document.head.appendChild(s);
-          }
-          el.innerHTML = "";
-          const ins = document.createElement("ins");
-          ins.className = "adsbygoogle";
-          ins.style.display = "block";
-          ins.style.width = "100%";
-          ins.setAttribute("data-ad-client", cfg.publisherId);
-          ins.setAttribute("data-ad-slot", meta.id || "");
-          ins.setAttribute("data-ad-format", "auto");
-          ins.setAttribute("data-full-width-responsive", "true");
-          el.appendChild(ins);
-          try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {}
-        } else {
-          const url = (cfg.support && cfg.support.patreon) || "https://www.patreon.com/RiteshBera";
-          el.innerHTML = "";
-          const lbl = document.createElement("div"); lbl.className = "ad-lbl"; lbl.textContent = meta.label || "Support";
-          const row = document.createElement("div"); row.className = "ad-row";
-          const span = document.createElement("span"); span.textContent = meta.houseTitle || "Keep Bloom Studio free & open source.";
-          const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer sponsored"; a.className = "btn btn-sm btn-sponsor"; a.textContent = `♥ ${meta.houseCta || "Support on Patreon"}`;
-          row.append(span, a); el.append(lbl, row);
-        }
-      });
-    })();
-  </script>
+  <script src="assets/ads-config.js?v=3"></script>
+  <script src="assets/site.js?v=3"></script>
 </body>
 </html>
