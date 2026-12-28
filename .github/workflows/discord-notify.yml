@@ -1,0 +1,60 @@
+name: Discord Notifications
+
+on:
+  workflow_run:
+    workflows: ["CI", "Release"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.DISCORD_WEBHOOK_URL != '' }}
+    steps:
+      - name: Send Discord status embed
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          WF_NAME: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          COMMIT_MSG: ${{ github.event.workflow_run.head_commit.message }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          conclusion = os.environ["CONCLUSION"]
+          color_map = {"success": 3066993, "failure": 15158332, "cancelled": 9807270}
+          icon_map = {"success": "✅", "failure": "❌", "cancelled": "⚪"}
+          color = color_map.get(conclusion, 15844367)
+          icon = icon_map.get(conclusion, "ℹ️")
+          title = f"{icon} {os.environ['REPO']} · {os.environ['WF_NAME']} {conclusion.upper()}"
+          msg = (os.environ.get("COMMIT_MSG") or "").splitlines()[0][:200]
+
+          payload = {
+              "username": "Bloom Studio CI",
+              "embeds": [{
+                  "title": title,
+                  "description": msg or "Workflow completed.",
+                  "url": os.environ["RUN_URL"],
+                  "color": color,
+                  "fields": [
+                      {"name": "Ref", "value": f"`{os.environ['HEAD_BRANCH']}`", "inline": True},
+                      {"name": "Status", "value": f"`{conclusion}`", "inline": True},
+                  ],
+              }],
+          }
+
+          req = urllib.request.Request(
+              os.environ["WEBHOOK_URL"],
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json", "User-Agent": "BloomStudio-CI"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=15) as r:
+              print("Discord webhook status:", r.status)
+          PY
