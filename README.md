@@ -51,6 +51,21 @@
 
 ---
 
+## Coming Next — Offline Mathematical & Physics-Rendered Live Wallpapers
+
+> **No giant MP4 downloads. No cloud. No looping seams.**
+
+In the next build, **Bloom Live Wallpaper Studio** introduces a new class of wallpapers built **100% offline using real-time mathematics and physics**:
+
+- **Zero video files, infinite resolution:** Driven by equations, simulations, and procedural motion directly on your hardware — crisp on 1080p, 1440p, 4K, and ultrawide displays alike.
+- **Never repeats, never ends:** Real-time physical systems evolve continuously without visible loop cuts or compression artifacts.
+- **100% offline & ultra-light:** Runs locally inside Bloom's native engine with zero internet required and instant auto-pause when gaming, on battery, or locked.
+- **Original Bas1c Visuals creations:** Upcoming previews will be showcased right here in **1080p** with the **Bas1c Visuals** ownership watermark.
+
+> *Preview gallery coming shortly — all original physics & math wallpaper previews are © **Bas1c Visuals** and watermarked for preview only.*
+
+---
+
 ## Download & Install
 
 No coding or build tools required — grab the latest installer for your device from [**Releases**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest):
@@ -167,6 +182,7 @@ flowchart LR
 1. **The Early Spark (`Aura Paper`):** Proved native Rust + Direct3D 11 + DirectComposition + Media Foundation live wallpapers could run with an on-demand UI that unloads on close.
 2. **The Performance Push (`Boom Studio` — `v1.0` to `v1.1`):** Separated into a clean standalone project with 3-tier wide-codec previews, flash-free launch / instant close, auto `trim_memory()`, real installers, and the **Single-Decode Shared Multi-Monitor Engine**.
 3. **Finding the Soul (`Bloom Studio` — `v2.0` to `v2.1`):** Evolved from *Boom* to **Bloom** — evoking light, depth, and calm motion — paired with the **Sculpted Ceramic Bloom icon**, **Adaptive Glow** over Black & White, and the **Bento Studio Dashboard** with **drag-to-display** multi-monitor control.
+4. **Living Math & Physics (Next Build):** Going beyond video loops altogether — introducing **fully offline, mathematical & physics-rendered live wallpapers** crafted by **Bas1c Visuals** that evolve endlessly in real time at any screen resolution without massive video files or cloud dependencies.
 
 ---
 
@@ -182,6 +198,7 @@ flowchart LR
 - [x] Cross-platform CI (`windows`, `linux-x64`, `linux-arm64`, `macos-arm64`) with `rust-cache` & `SHA256SUMS.txt`
 
 ### Planned Next
+- [ ] **Offline mathematical & physics-rendered live wallpapers** *(original Bas1c Visuals collection — zero video loops, infinite resolution, 100% offline)*
 - [ ] **Event-driven per-monitor fullscreen pause** (`SetWinEventHook`) for instant Game Mode response
 - [ ] **Scenes / Profiles** (1-click switching between *Focus*, *Gaming*, *Night* from UI & tray)
 - [ ] **Playlists & time-of-day switching** (auto-follow Windows Light/Dark mode)
