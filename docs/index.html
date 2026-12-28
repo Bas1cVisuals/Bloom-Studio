@@ -60,8 +60,13 @@
     .lead { margin: 0 auto 26px; max-width: 660px; font-size: 17px; color: var(--muted); }
     .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
     .meta-row { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; font-size: 12px; color: var(--dim); }
-    .shot { margin-top: 34px; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 28px 80px rgba(0,0,0,0.55); cursor: pointer; background: #0b0b0e; }
-    .shot img { width: 100%; display: block; }
+    .shot { position: relative; margin-top: 34px; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 28px 80px rgba(0,0,0,0.55); cursor: pointer; background: #0b0b0e; aspect-ratio: 16/9; }
+    .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .shot iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    .play-btn { position: absolute; inset: 0; margin: auto; width: 76px; height: 76px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28); background: rgba(9,9,11,0.72); backdrop-filter: blur(10px); color: #ffffff; display: grid; place-items: center; cursor: pointer; transition: transform .18s ease, background .18s ease; }
+    .play-btn:hover { transform: scale(1.07); background: rgba(45,212,191,0.88); color: #042f2e; border-color: transparent; }
+    .play-btn svg { margin-left: 4px; }
+    .vid-cap { margin-top: 10px; text-align: center; font-size: 12.5px; color: var(--dim); }
     section { padding: 52px 0; }
     .head { text-align: center; max-width: 640px; margin: 0 auto 30px; }
     .eyebrow { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); font-weight: 700; margin-bottom: 6px; }
@@ -196,9 +201,13 @@
 
         <div class="ad-slot" data-slot="heroBanner"></div>
 
-        <div class="shot" id="previewShot">
-          <img src="assets/preview.jpg" alt="Bloom Live Wallpaper Studio — Live Bento Dashboard" />
+        <div class="shot" id="videoFacade" role="button" tabindex="0" aria-label="Play Bloom Studio Launch Trailer on YouTube">
+          <img src="assets/preview.jpg" alt="Bloom Live Wallpaper Studio — Launch Trailer" />
+          <span class="play-btn" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </span>
         </div>
+        <div class="vid-cap">Watch the 48s Launch Trailer · <a href="https://youtu.be/nFUUwWm1064" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>
       </div>
     </div>
 
@@ -408,9 +417,23 @@
   <script>
     (function () {
       const lb = document.getElementById("lb");
-      document.getElementById("previewShot").addEventListener("click", () => lb.classList.add("open"));
-      lb.addEventListener("click", () => lb.classList.remove("open"));
-      document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
+      const videoFacade = document.getElementById("videoFacade");
+      if (videoFacade) {
+        const loadVideo = () => {
+          if (videoFacade.dataset.loaded) return;
+          videoFacade.dataset.loaded = "1";
+          videoFacade.style.cursor = "default";
+          videoFacade.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/nFUUwWm1064?autoplay=1&rel=0" title="Bloom Live Wallpaper Studio Launch Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+        };
+        videoFacade.addEventListener("click", loadVideo);
+        videoFacade.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); loadVideo(); }
+        });
+      }
+      if (lb) {
+        lb.addEventListener("click", () => lb.classList.remove("open"));
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
+      }
 
       // Automatic OS & architecture detection + cached live GitHub Releases sync
       const fmtMb = (b) => `${(b / 1048576).toFixed(1)} MB`;
