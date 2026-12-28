@@ -294,7 +294,7 @@ cargo build --release
 Bloom Studio is **100% free, open-source, and ad-free** across Windows, Linux, and macOS. If it makes your desktop calmer and faster:
 
 <p align="center">
-  <a href="https://bloomstudio.bas1cvisuals.online/#support">
+  <a href="https://bloomstudio.bas1cvisuals.online/donate.html">
     <img src="https://img.shields.io/badge/UPI-riteshbera%40kotakbank-2dd4bf?style=for-the-badge&logoColor=09090b&labelColor=18181b" alt="Donate via UPI" />
   </a>
   <a href="https://www.patreon.com/RiteshBera">
@@ -309,7 +309,7 @@ Bloom Studio is **100% free, open-source, and ad-free** across Windows, Linux, a
 </p>
 
 <p align="center">
-  <sub><strong>India (UPI):</strong> <code>riteshbera@kotakbank</code> · Ritesh Bera — <a href="https://bloomstudio.bas1cvisuals.online/#support">Open QR &amp; UPI app link</a></sub>
+  <sub><strong>India (UPI):</strong> <code>riteshbera@kotakbank</code> · Ritesh Bera — <a href="https://bloomstudio.bas1cvisuals.online/donate.html">Open Donate / UPI &amp; QR Page</a></sub>
 </p>
 
 ---
