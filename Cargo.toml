@@ -1,6 +1,6 @@
 [package]
 name = "boom-studio"
-version = "2.2.0"
+version = "2.2.1"
 edition = "2021"
 license = "MIT"
 description = "Bloom Live Wallpaper Studio — Ultra-lightweight multi-monitor live and static wallpaper engine"
