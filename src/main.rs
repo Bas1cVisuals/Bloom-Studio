@@ -280,20 +280,10 @@ impl ActivePlayer {
         }
     }
 
+    #[cfg(target_os = "windows")]
     fn matches_source(&self, path: &std::path::Path) -> bool {
         match self {
-            Self::Video(v) => {
-                #[cfg(target_os = "windows")]
-                {
-                    v.matches_source(path)
-                }
-                #[cfg(not(target_os = "windows"))]
-                {
-                    let _ = (v, path);
-                    false
-                }
-            }
-            #[cfg(target_os = "windows")]
+            Self::Video(v) => v.matches_source(path),
             Self::Shader(_) => false,
         }
     }

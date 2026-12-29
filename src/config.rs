@@ -96,6 +96,7 @@ fn default_legacy_schema_version() -> u32 {
 
 pub const SHADER_URI_PREFIX: &str = "bloom-shader://";
 
+#[cfg(any(target_os = "windows", test))]
 pub fn shader_uri(id: &str) -> PathBuf {
     PathBuf::from(format!("{SHADER_URI_PREFIX}{id}"))
 }

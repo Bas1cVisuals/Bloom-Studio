@@ -473,6 +473,7 @@ pub fn fullscreen_state() -> crate::platform::FullscreenState {
     crate::platform::FullscreenState::default()
 }
 
+#[allow(dead_code)]
 pub fn is_fullscreen_app_active() -> bool {
     false
 }
