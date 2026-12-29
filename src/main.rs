@@ -6,9 +6,11 @@ mod ui;
 mod updater;
 mod vault;
 
+#[cfg(target_os = "windows")]
+use crate::config::shader_uri;
 use crate::config::{
-    is_builtin_protected_path, normalize_windows_path, shader_id_from_path, shader_uri,
-    AppConfig, FitMode, ShaderParams, ThemeMode, WallpaperItem, WallpaperKind,
+    is_builtin_protected_path, normalize_windows_path, shader_id_from_path, AppConfig, FitMode,
+    ShaderParams, ThemeMode, WallpaperItem, WallpaperKind,
 };
 use crate::platform::{
     enumerate_monitors, find_wallpaper_host, fullscreen_state, generate_thumbnail, init_platform,
@@ -246,7 +248,7 @@ impl ActivePlayer {
 
     fn source_path(&self) -> PathBuf {
         match self {
-            Self::Video(v) => v.source_path(),
+            Self::Video(v) => v.source_path().to_path_buf(),
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.source_path(),
         }
@@ -296,23 +298,27 @@ impl ActivePlayer {
         }
     }
 
+    #[cfg(target_os = "windows")]
     fn as_video(&self) -> Option<&VideoWallpaperPlayer> {
         match self {
             Self::Video(v) => Some(v),
-            #[cfg(target_os = "windows")]
             Self::Shader(_) => None,
         }
     }
 
     fn set_fit_mode(&mut self, fit_mode: FitMode) {
-        if let Self::Video(v) = self {
-            v.set_fit_mode(fit_mode);
+        match self {
+            Self::Video(v) => v.set_fit_mode(fit_mode),
+            #[cfg(target_os = "windows")]
+            Self::Shader(_) => {}
         }
     }
 
     fn set_audio(&self, muted: bool, volume: f32) {
-        if let Self::Video(v) = self {
-            v.set_audio(muted, volume);
+        match self {
+            Self::Video(v) => v.set_audio(muted, volume),
+            #[cfg(target_os = "windows")]
+            Self::Shader(_) => {}
         }
     }
 
@@ -661,7 +667,9 @@ impl EngineState {
                             #[cfg(not(target_os = "windows"))]
                             {
                                 let _ = shader_id;
-                                anyhow::bail!("Native HLSL shader wallpapers require Windows Direct3D 11.")
+                                Err(anyhow::anyhow!(
+                                    "Native HLSL shader wallpapers require Windows Direct3D 11."
+                                ))
                             }
                         } else {
                             #[cfg(target_os = "windows")]
@@ -1027,6 +1035,8 @@ impl EngineState {
                 }
             }
         }
+        #[cfg(not(target_os = "windows"))]
+        let _ = clock_changed;
     }
 
     fn add_files(
