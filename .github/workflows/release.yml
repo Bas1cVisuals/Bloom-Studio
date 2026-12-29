@@ -155,7 +155,7 @@ jobs:
         run: |
           VER="${GITHUB_REF_NAME#v}"
           tar -czf boom-studio-macos-arm64.tar.gz -C target/release boom-studio
-          APP="dmg-root/Boom Studio.app"
+          APP="dmg-root/Bloom Studio.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           cp target/release/boom-studio "$APP/Contents/MacOS/boom-studio"
           chmod +x "$APP/Contents/MacOS/boom-studio"
@@ -165,11 +165,11 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>CFBundleName</key>
-            <string>Boom Studio</string>
+            <string>Bloom Studio</string>
             <key>CFBundleDisplayName</key>
-            <string>Boom Studio</string>
+            <string>Bloom Studio</string>
             <key>CFBundleIdentifier</key>
-            <string>com.boomstudio.app</string>
+            <string>com.bloomstudio.app</string>
             <key>CFBundleVersion</key>
             <string>${VER}</string>
             <key>CFBundleShortVersionString</key>
@@ -184,7 +184,7 @@ jobs:
           </plist>
           EOF
           ln -s /Applications dmg-root/Applications
-          hdiutil create -volname "Boom Studio" -srcfolder dmg-root -ov -format UDZO "BoomStudio-macOS-arm64.dmg"
+          hdiutil create -volname "Bloom Studio" -srcfolder dmg-root -ov -format UDZO "BloomStudio-macOS-arm64.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-arm64-binary
@@ -210,10 +210,16 @@ jobs:
       - name: Generate release notes
         run: |
           VER="${GITHUB_REF_NAME#v}"
+          if [ -f artifacts/Bloom-Studio-windows-x86_64.exe ]; then
+            WIN_BYTES=$(wc -c < artifacts/Bloom-Studio-windows-x86_64.exe)
+            WIN_MB=$(awk "BEGIN { printf \"%.2f\", ${WIN_BYTES} / 1048576 }")
+          else
+            WIN_MB="~2.2"
+          fi
           cat << EOF > release-body.md
           ## Bloom Live Wallpaper Studio ${GITHUB_REF_NAME}
 
-          **Bloom Studio** is an ultra-lightweight, multi-monitor **live & static wallpaper engine** with a pure Rust playback engine (\`~1.87 MB\`) and an on-demand OS WebView2 studio UI that unloads completely when closed to the system tray.
+          **Bloom Studio** is an ultra-lightweight, multi-monitor **live, shader & static wallpaper engine** with a pure Rust playback engine (\`${WIN_MB} MB\`) and an on-demand OS WebView2 studio UI that unloads completely when closed to the system tray.
 
           ### Download & Install (Recommended)
           | Platform | Architecture | Installer | Portable |
@@ -222,15 +228,16 @@ jobs:
           | **Windows 11 on ARM** | \`ARM64\` (Snapdragon X) | \`BloomStudio-Setup-arm64.exe\` | \`Bloom-Studio-windows-arm64.exe\` |
           | **Ubuntu / Debian / Raspberry Pi OS** | \`x86_64\` | \`boom-studio_${VER}_amd64.deb\` | \`boom-studio-linux-x86_64.tar.gz\` |
           | **Ubuntu / Debian / Raspberry Pi OS** | \`ARM64\` | \`boom-studio_${VER}_arm64.deb\` | \`boom-studio-linux-arm64.tar.gz\` |
-          | **macOS** | \`ARM64\` (Apple Silicon) | \`BoomStudio-macOS-arm64.dmg\` | \`boom-studio-macos-arm64.tar.gz\` |
+          | **macOS** | \`ARM64\` (Apple Silicon) | \`BloomStudio-macOS-arm64.dmg\` | \`boom-studio-macos-arm64.tar.gz\` |
 
           ### Highlights
-          - **Minimal Studio + Visual Desk UI** — Slim monochrome sidebar, proportional dual/multi-monitor preview bezels, borderless \`16:9\` gallery, and smooth GPU-only animations.
-          - **Wide-Codec Media Previews** — 3-tier \`480×270\` preview pipeline (Media Foundation + \`NV12\` + optional system \`ffmpeg\` fallback).
-          - **Smart Auto-Pause & Memory Discipline** — Pauses on fullscreen apps/games, battery, lock, and sleep; trims working set memory on close, stop, switch, and thumbnail completion.
-          - **Flash-Free Launch & Instant Close** — Hidden until painted; hides immediately on close before tearing down WebView2.
+          - **Zero-Stroke Tonal Studio UI** — Borderless Obsidian / Ceramic themes, 5 harmonized accents, crisp dark/light instant switching, async coalesced config saves, and zero-flicker in-place updates.
+          - **12 Native D3D11 HLSL Shaders (Windows)** — Procedural wallpapers (Aurora Silk, Liquid Glass, Plasma Orchid, Topography, Ink Topo, Signal Scanlines, Dot Matrix, Bayer Dither, Swiss Halftone, Satin Glass) with live Speed, Glow, Hue, and Accent sync.
+          - **Clock Studio (Windows Shaders)** — GPU-rendered clocks with 4 pure-math SDF faces (\`Quartz\`, \`Tube\`, \`Matrix 5×7\`, \`Analog\`) plus a lightweight **System Font** atlas picker (\`~220 KB\` \`R8\` strip), drag-to-position preview, presets, backing plate, slant, glow, and ghost segments.
+          - **Encrypted Cosmic Vault (\`1K / 2K / 4K\`)** — Optional per-tier cached in-house live wallpapers decrypted in memory with no raw \`.mp4\` files written to disk.
+          - **Scenes, Playlists & Power Discipline** — Saved scenes, timed/shuffle/wake playlist rotation, day/night scheduling, per-monitor fullscreen pause, opt-in global shortcuts (\`Ctrl+Alt+Shift + P/N/M/E\`), and signed SHA-256 auto-updates.
 
-          > **SmartScreen note:** New unsigned indie installers may show *"Windows protected your PC"* — click **More info → Run anyway**.
+          > **SmartScreen note:** New unsigned indie installers may show *"Windows protected your PC"* — click **More info → Run anyway**, or verify files against \`SHA256SUMS.txt\`.
           EOF
       - uses: softprops/action-gh-release@v2
         with:
