@@ -70,11 +70,23 @@ fn main() {
     let rc_path = out_dir.join("bloom_studio.rc");
     let res_path = out_dir.join("bloom_studio.res");
 
+    let pkg_ver = env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.0.0".to_string());
+    let mut parts: Vec<&str> = pkg_ver.split('.').collect();
+    while parts.len() < 4 {
+        parts.push("0");
+    }
+    let v_major: u32 = parts[0].parse().unwrap_or(0);
+    let v_minor: u32 = parts[1].parse().unwrap_or(0);
+    let v_patch: u32 = parts[2].split('-').next().unwrap_or("0").parse().unwrap_or(0);
+    let v_build: u32 = parts[3].split('-').next().unwrap_or("0").parse().unwrap_or(0);
+    let ver_comma = format!("{v_major},{v_minor},{v_patch},{v_build}");
+    let ver_dot = format!("{v_major}.{v_minor}.{v_patch}.{v_build}");
+
     let rc_content = format!(
         r#"1 ICON "{}"
 1 VERSIONINFO
-FILEVERSION 2,2,0,0
-PRODUCTVERSION 2,2,0,0
+FILEVERSION {ver_comma}
+PRODUCTVERSION {ver_comma}
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -85,13 +97,13 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "Bloom Studio"
+      VALUE "CompanyName", "Bas1c Visuals"
       VALUE "FileDescription", "Bloom Live Wallpaper Studio — Lightweight Multi-Monitor Wallpaper Engine"
-      VALUE "FileVersion", "2.2.0.0"
+      VALUE "FileVersion", "{ver_dot}"
       VALUE "InternalName", "bloom-studio"
       VALUE "OriginalFilename", "Bloom Studio.exe"
       VALUE "ProductName", "Bloom Live Wallpaper Studio"
-      VALUE "ProductVersion", "2.2.0.0"
+      VALUE "ProductVersion", "{ver_dot}"
     END
   END
   BLOCK "VarFileInfo"

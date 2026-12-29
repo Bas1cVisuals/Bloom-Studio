@@ -96,10 +96,10 @@ impl IMFMediaEngineNotify_Impl for MediaEngineNotify_Impl {
 }
 
 /// RAII wrapper ensuring `DestroyWindow` runs if initialization fails partway through `new()`.
-struct OwnedHwnd(HWND);
+pub(super) struct OwnedHwnd(pub(super) HWND);
 
 impl OwnedHwnd {
-    fn raw(&self) -> HWND {
+    pub(super) fn raw(&self) -> HWND {
         self.0
     }
 }
@@ -114,7 +114,7 @@ impl Drop for OwnedHwnd {
     }
 }
 
-struct DCompState {
+pub(super) struct DCompState {
     _device: IDCompositionDevice,
     _target: IDCompositionTarget,
     _visual: IDCompositionVisual,
@@ -254,9 +254,12 @@ impl VideoWallpaperPlayer {
                     // Decrypt directly into RAM and play from IMFByteStream — zero MP4 written to disk.
                     let vault = crate::vault::Vault::open_default()
                         .context("Protected Cosmic vault (cosmic.bpk) not found")?;
-                    let video_bytes = vault.read_video(&vault_id)?;
-                    let mem_stream: IStream = SHCreateMemStream(Some(&video_bytes))
-                        .context("SHCreateMemStream failed")?;
+                    let mut video_bytes = vault.read_video(&vault_id)?;
+                    let mem_stream_res = SHCreateMemStream(Some(&video_bytes));
+                    // Wipe and immediately release decrypted buffer once copied into COM stream.
+                    video_bytes.fill(0);
+                    drop(video_bytes);
+                    let mem_stream: IStream = mem_stream_res.context("SHCreateMemStream failed")?;
                     let byte_stream: IMFByteStream = MFCreateMFByteStreamOnStream(&mem_stream)
                         .context("MFCreateMFByteStreamOnStream failed")?;
                     let engine_ex: IMFMediaEngineEx =
@@ -598,7 +601,7 @@ pub fn compute_rects(
     }
 }
 
-fn create_d3d11_device() -> Result<ID3D11Device> {
+pub(super) fn create_d3d11_device() -> Result<ID3D11Device> {
     let feature_levels = [
         D3D_FEATURE_LEVEL_11_1,
         D3D_FEATURE_LEVEL_11_0,
@@ -721,7 +724,7 @@ fn try_create_dcomp_swap_chain(
     }
 }
 
-fn create_swap_chain(
+pub(super) fn create_swap_chain(
     device: &ID3D11Device,
     hwnd: HWND,
     width: u32,
@@ -780,7 +783,7 @@ fn create_swap_chain(
     }
 }
 
-fn create_host_window(monitor: &MonitorInfo) -> Result<HWND> {
+pub(super) fn create_host_window(monitor: &MonitorInfo) -> Result<HWND> {
     unsafe extern "system" fn wnd_proc(
         hwnd: HWND,
         msg: u32,
@@ -824,7 +827,7 @@ fn create_host_window(monitor: &MonitorInfo) -> Result<HWND> {
     }
 }
 
-fn consume_waitable_slot(slot_ready: &mut bool, waitable: Option<&OwnedHandle>) -> bool {
+pub(super) fn consume_waitable_slot(slot_ready: &mut bool, waitable: Option<&OwnedHandle>) -> bool {
     if *slot_ready {
         return true;
     }

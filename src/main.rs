@@ -6,13 +6,16 @@ mod ui;
 mod updater;
 mod vault;
 
-use crate::config::{normalize_windows_path, AppConfig, ThemeMode, WallpaperItem, WallpaperKind};
+use crate::config::{
+    is_builtin_protected_path, normalize_windows_path, shader_id_from_path, shader_uri,
+    AppConfig, FitMode, ShaderParams, ThemeMode, WallpaperItem, WallpaperKind,
+};
 use crate::platform::{
-    enumerate_monitors, find_wallpaper_host, generate_thumbnail, init_platform, init_worker_thread,
-    is_fullscreen_app_active, is_on_battery, is_startup_enabled, platform_capabilities,
+    enumerate_monitors, find_wallpaper_host, fullscreen_state, generate_thumbnail, init_platform,
+    init_worker_thread, is_on_battery, is_startup_enabled, local_hour, platform_capabilities,
     set_startup_enabled, set_static_wallpaper, shutdown_worker_thread, trim_memory, DesktopHost,
-    MonitorInfo, PauseReason, PlatformEvent, TickOutcome, TrayHost, TrayStateSnapshot,
-    VideoWallpaperPlayer,
+    MonitorInfo, PauseReason, PlatformEvent, TickOutcome, TrayHost, TraySceneItem,
+    TrayStateSnapshot, VideoWallpaperPlayer,
 };
 use crate::ui::{AppEvent, SettingsPatch, UiStatePayload, UiWindow};
 use crate::updater::install::{
@@ -20,7 +23,6 @@ use crate::updater::install::{
     run_update_helper_cli_if_requested, InstallActionOutcome, InstallMode,
 };
 use crate::updater::manifest::ManifestEval;
-use crate::updater::verify::configured_production_source;
 use crate::updater::{
     filename_from_url, now_epoch_secs, should_auto_check, spawn_update_check_worker,
     spawn_update_download_worker, ActiveOffer, StagedUpdate, UiUpdateInfo, UpdateCheckFailure,
@@ -162,7 +164,7 @@ fn compute_reconcile_plan(
                             .push((Some(mon.id.clone()), item.path.clone()));
                     }
                 }
-                WallpaperKind::Video => {
+                WallpaperKind::Video | WallpaperKind::Shader => {
                     seen_desired_videos.insert(mon.id.clone());
                     let bounds = (mon.left, mon.top, mon.width, mon.height);
                     let target_path = normalize_windows_path(item.path.clone());
@@ -198,13 +200,20 @@ fn is_volume_only_patch(patch: &SettingsPatch) -> bool {
     patch.volume.is_some()
         && patch.fit_mode.is_none()
         && patch.theme.is_none()
+        && patch.accent.is_none()
         && patch.muted.is_none()
         && patch.pause_on_fullscreen.is_none()
+        && patch.per_monitor_fullscreen.is_none()
         && patch.pause_on_battery.is_none()
         && patch.eco_mode.is_none()
         && patch.launch_on_startup.is_none()
         && patch.start_minimized.is_none()
         && patch.apply_to_all.is_none()
+        && patch.show_cosmic.is_none()
+        && patch.onboarding_completed.is_none()
+        && patch.global_hotkeys.is_none()
+        && patch.shader_params.is_none()
+        && patch.clock.is_none()
 }
 
 fn should_start_minimized(
@@ -212,22 +221,147 @@ fn should_start_minimized(
     start_minimized_setting: bool,
     has_configured_wallpaper: bool,
     supports_tray: bool,
+    onboarding_completed: bool,
 ) -> bool {
-    supports_tray && has_configured_wallpaper && (start_minimized_arg || start_minimized_setting)
+    supports_tray
+        && onboarding_completed
+        && has_configured_wallpaper
+        && (start_minimized_arg || start_minimized_setting)
+}
+
+enum ActivePlayer {
+    Video(VideoWallpaperPlayer),
+    #[cfg(target_os = "windows")]
+    Shader(Box<crate::platform::ShaderWallpaperPlayer>),
+}
+
+impl ActivePlayer {
+    fn monitor_bounds(&self) -> (i32, i32, i32, i32) {
+        match self {
+            Self::Video(v) => v.monitor_bounds(),
+            #[cfg(target_os = "windows")]
+            Self::Shader(s) => s.monitor_bounds(),
+        }
+    }
+
+    fn source_path(&self) -> PathBuf {
+        match self {
+            Self::Video(v) => v.source_path(),
+            #[cfg(target_os = "windows")]
+            Self::Shader(s) => s.source_path(),
+        }
+    }
+
+    fn is_errored(&self) -> bool {
+        match self {
+            Self::Video(v) => v.is_errored(),
+            #[cfg(target_os = "windows")]
+            Self::Shader(_) => false,
+        }
+    }
+
+    fn is_shared(&self) -> bool {
+        match self {
+            Self::Video(v) => {
+                #[cfg(target_os = "windows")]
+                {
+                    v.is_shared()
+                }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    let _ = v;
+                    false
+                }
+            }
+            #[cfg(target_os = "windows")]
+            Self::Shader(_) => false,
+        }
+    }
+
+    fn matches_source(&self, path: &std::path::Path) -> bool {
+        match self {
+            Self::Video(v) => {
+                #[cfg(target_os = "windows")]
+                {
+                    v.matches_source(path)
+                }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    let _ = (v, path);
+                    false
+                }
+            }
+            #[cfg(target_os = "windows")]
+            Self::Shader(_) => false,
+        }
+    }
+
+    fn as_video(&self) -> Option<&VideoWallpaperPlayer> {
+        match self {
+            Self::Video(v) => Some(v),
+            #[cfg(target_os = "windows")]
+            Self::Shader(_) => None,
+        }
+    }
+
+    fn set_fit_mode(&mut self, fit_mode: FitMode) {
+        if let Self::Video(v) = self {
+            v.set_fit_mode(fit_mode);
+        }
+    }
+
+    fn set_audio(&self, muted: bool, volume: f32) {
+        if let Self::Video(v) = self {
+            v.set_audio(muted, volume);
+        }
+    }
+
+    fn set_shader_params(
+        &mut self,
+        params: ShaderParams,
+        accent: crate::config::AccentMode,
+        clock: &crate::config::ClockConfig,
+    ) {
+        #[cfg(target_os = "windows")]
+        if let Self::Shader(s) = self {
+            s.set_params(params, accent, clock);
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = (params, accent, clock);
+    }
+
+    fn set_paused(&mut self, paused: bool) {
+        match self {
+            Self::Video(v) => v.set_paused(paused),
+            #[cfg(target_os = "windows")]
+            Self::Shader(s) => s.set_paused(paused),
+        }
+    }
+
+    fn tick_frame(&mut self) -> TickOutcome {
+        match self {
+            Self::Video(v) => v.tick_frame(),
+            #[cfg(target_os = "windows")]
+            Self::Shader(s) => s.tick_frame(),
+        }
+    }
 }
 
 struct EngineState {
     config: AppConfig,
     monitors: Vec<MonitorInfo>,
     host: Option<DesktopHost>,
-    players: HashMap<String, VideoWallpaperPlayer>,
+    players: HashMap<String, ActivePlayer>,
     logged_first_frame: HashSet<String>,
     manual_paused: bool,
     fullscreen_paused: bool,
+    paused_fullscreen_monitors: HashSet<String>,
     battery_paused: bool,
     session_locked: bool,
     system_suspended: bool,
     last_resume_at: Option<Instant>,
+    last_playlist_rotate_at: Instant,
+    last_day_night_id: Option<String>,
     last_error: Option<String>,
     volume_debounce: VolumeDebounce,
     recovery_tracker: RecoveryTracker,
@@ -308,10 +442,7 @@ impl EngineState {
         let monitors = enumerate_monitors();
         let host = find_wallpaper_host();
         let install_mode = detect_install_mode();
-        let update_state = match configured_production_source() {
-            Ok(_) => UpdateState::Idle,
-            Err(reason) => UpdateState::NotConfigured { reason },
-        };
+        let update_state = UpdateState::Idle;
         Self {
             config,
             monitors,
@@ -320,10 +451,13 @@ impl EngineState {
             logged_first_frame: HashSet::new(),
             manual_paused: false,
             fullscreen_paused: false,
+            paused_fullscreen_monitors: HashSet::new(),
             battery_paused: false,
             session_locked: false,
             system_suspended: false,
             last_resume_at: None,
+            last_playlist_rotate_at: Instant::now(),
+            last_day_night_id: None,
             last_error: initial_error,
             volume_debounce: VolumeDebounce::default(),
             recovery_tracker: RecoveryTracker::default(),
@@ -339,7 +473,7 @@ impl EngineState {
     }
 
     fn persist_config(&mut self) {
-        match self.config.save() {
+        match self.config.save_async() {
             Ok(()) => {
                 self.volume_debounce.mark_saved(Instant::now());
                 if self
@@ -351,7 +485,7 @@ impl EngineState {
                 }
             }
             Err(e) => {
-                log_line(&format!("Failed to save config: {e:#}"));
+                log_line(&format!("Failed to queue config save: {e:#}"));
                 self.last_error = Some(
                     "Could not save your settings or library. Check disk space and folder permissions."
                         .to_string(),
@@ -389,6 +523,34 @@ impl EngineState {
 
     fn playable_live_count(&self) -> usize {
         self.players.values().filter(|p| !p.is_errored()).count()
+    }
+
+    fn has_active_vault_wallpaper(&self) -> bool {
+        if self
+            .config
+            .active_wallpaper_id
+            .as_deref()
+            .and_then(|id| self.config.find_wallpaper(id))
+            .is_some_and(|w| crate::vault::is_vault_path(&w.path))
+        {
+            return true;
+        }
+        self.config.per_monitor.values().any(|id| {
+            self.config
+                .find_wallpaper(id)
+                .is_some_and(|w| crate::vault::is_vault_path(&w.path))
+        })
+    }
+
+    fn reload_active_vault_players(&mut self, tray: &TrayHost, trim_after: bool) {
+        if self.has_active_vault_wallpaper() {
+            self.players.clear();
+            self.logged_first_frame.clear();
+            self.apply_all_configured(tray);
+            if trim_after {
+                trim_memory();
+            }
+        }
     }
 
     fn reconcile_wallpapers(&mut self, tray: &TrayHost, force_recreate_all: bool) {
@@ -443,12 +605,17 @@ impl EngineState {
             self.logged_first_frame.remove(id);
         }
 
-        // Update unchanged video players in place (zero flicker on unaffected monitors).
+        // Update unchanged live players in place (zero flicker on unaffected monitors).
         let paused = self.effective_pause_reason() != PauseReason::None;
         for id in &plan.keep_ids {
             if let Some(p) = self.players.get_mut(id) {
                 p.set_fit_mode(self.config.settings.fit_mode);
                 p.set_audio(self.config.settings.muted, self.config.settings.volume);
+                p.set_shader_params(
+                    self.config.settings.shader_params,
+                    self.config.settings.accent,
+                    &self.config.settings.clock,
+                );
                 p.set_paused(paused);
             }
         }
@@ -472,43 +639,85 @@ impl EngineState {
             }
         }
 
-        // Create video players only for new/changed monitors; isolate per-monitor failures.
+        // Create live players (video or HLSL shader) only for new/changed monitors.
         for (mon_id, path) in &plan.create_targets {
             if let Some(mon) = mon_lookup.get(mon_id) {
                 if let Some(host) = self.host {
-                    #[cfg(target_os = "windows")]
-                    let player_res = {
-                        let existing = self.players.values().find(|p| p.matches_source(path));
-                        VideoWallpaperPlayer::new_or_share(
-                            host,
-                            mon,
-                            path,
-                            self.config.settings.fit_mode,
-                            self.config.settings.muted,
-                            self.config.settings.volume,
-                            existing,
-                        )
-                    };
-                    #[cfg(not(target_os = "windows"))]
-                    let player_res = VideoWallpaperPlayer::new(
-                        host,
-                        mon,
-                        path,
-                        self.config.settings.fit_mode,
-                        self.config.settings.muted,
-                        self.config.settings.volume,
-                    );
+                    let player_res: anyhow::Result<ActivePlayer> =
+                        if let Some(shader_id) = shader_id_from_path(path) {
+                            #[cfg(target_os = "windows")]
+                            {
+                                crate::platform::ShaderWallpaperPlayer::new(
+                                    host,
+                                    mon,
+                                    path,
+                                    &shader_id,
+                                    self.config.settings.shader_params,
+                                    self.config.settings.accent,
+                                    &self.config.settings.clock,
+                                )
+                                .map(|s| ActivePlayer::Shader(Box::new(s)))
+                            }
+                            #[cfg(not(target_os = "windows"))]
+                            {
+                                let _ = shader_id;
+                                anyhow::bail!("Native HLSL shader wallpapers require Windows Direct3D 11.")
+                            }
+                        } else {
+                            #[cfg(target_os = "windows")]
+                            {
+                                let existing = self
+                                    .players
+                                    .values()
+                                    .find(|p| p.matches_source(path))
+                                    .and_then(|p| p.as_video());
+                                VideoWallpaperPlayer::new_or_share(
+                                    host,
+                                    mon,
+                                    path,
+                                    self.config.settings.fit_mode,
+                                    self.config.settings.muted,
+                                    self.config.settings.volume,
+                                    existing,
+                                )
+                                .map(ActivePlayer::Video)
+                            }
+                            #[cfg(not(target_os = "windows"))]
+                            {
+                                VideoWallpaperPlayer::new(
+                                    host,
+                                    mon,
+                                    path,
+                                    self.config.settings.fit_mode,
+                                    self.config.settings.muted,
+                                    self.config.settings.volume,
+                                )
+                                .map(ActivePlayer::Video)
+                            }
+                        };
                     match player_res {
                         Ok(mut player) => {
                             #[cfg(target_os = "windows")]
+                            let mode_desc = match &player {
+                                ActivePlayer::Video(v) => format!(
+                                    "video mode={}, shared={}",
+                                    v.render_mode(),
+                                    v.is_shared()
+                                ),
+                                ActivePlayer::Shader(s) => format!(
+                                    "shader={}, mode={}",
+                                    s.shader_id(),
+                                    s.render_mode()
+                                ),
+                            };
+                            #[cfg(target_os = "windows")]
                             log_line(&format!(
-                                "video started on {} ({}x{}, raised={}, mode={}, shared={}): {}",
+                                "live started on {} ({}x{}, raised={}, {}): {}",
                                 mon.id,
                                 mon.width,
                                 mon.height,
                                 host.is_raised_desktop,
-                                player.render_mode(),
-                                player.is_shared(),
+                                mode_desc,
                                 path.display()
                             ));
                             player.set_paused(paused);
@@ -516,9 +725,9 @@ impl EngineState {
                             self.players.insert(mon_id.clone(), player);
                         }
                         Err(e) => {
-                            log_line(&format!("Video player init failed on {}: {e:#}", mon_id));
+                            log_line(&format!("Live player init failed on {}: {e:#}", mon_id));
                             #[cfg(target_os = "windows")]
-                            let msg = "Could not start live video playback on a display. Check codec support or aurapaper.log.".to_string();
+                            let msg = "Could not start live wallpaper playback on a display. Check codec or GPU support in aurapaper.log.".to_string();
                             #[cfg(not(target_os = "windows"))]
                             let msg = format!("{e}");
                             self.last_error = Some(msg);
@@ -541,15 +750,93 @@ impl EngineState {
         self.reconcile_wallpapers(tray, false);
     }
 
+    fn refresh_fullscreen_state(&mut self, tray: &TrayHost) -> bool {
+        let prev_global = self.fullscreen_paused;
+        let prev_mons = self.paused_fullscreen_monitors.clone();
+
+        if !self.config.settings.pause_on_fullscreen || !self.has_live() {
+            self.fullscreen_paused = false;
+            self.paused_fullscreen_monitors.clear();
+        } else {
+            let fs = fullscreen_state();
+            if fs.global_busy {
+                self.fullscreen_paused = true;
+                self.paused_fullscreen_monitors = self.players.keys().cloned().collect();
+            } else if !self.config.settings.per_monitor_fullscreen {
+                let any_fs = !fs.monitor_ids.is_empty();
+                self.fullscreen_paused = any_fs;
+                self.paused_fullscreen_monitors = if any_fs {
+                    self.players.keys().cloned().collect()
+                } else {
+                    HashSet::new()
+                };
+            } else {
+                self.paused_fullscreen_monitors = fs
+                    .monitor_ids
+                    .into_iter()
+                    .filter(|id| self.players.contains_key(id))
+                    .collect();
+                self.fullscreen_paused = !self.players.is_empty()
+                    && self
+                        .players
+                        .keys()
+                        .all(|id| self.paused_fullscreen_monitors.contains(id));
+            }
+        }
+
+        let changed =
+            prev_global != self.fullscreen_paused || prev_mons != self.paused_fullscreen_monitors;
+        if changed {
+            self.sync_playback_timer(tray);
+        }
+        changed
+    }
+
     fn sync_playback_timer(&mut self, tray: &TrayHost) {
-        let reason = self.effective_pause_reason();
-        let paused = reason != PauseReason::None;
-        for player in self.players.values_mut() {
-            player.set_paused(paused);
+        let global_reason = if self.system_suspended {
+            PauseReason::Suspended
+        } else if self.session_locked {
+            PauseReason::SessionLocked
+        } else if self.manual_paused {
+            PauseReason::Manual
+        } else if self.config.settings.pause_on_battery && self.battery_paused {
+            PauseReason::Battery
+        } else {
+            PauseReason::None
+        };
+        let global_pause = global_reason != PauseReason::None;
+        let per_mon_fs = self.config.settings.pause_on_fullscreen;
+
+        let mut want_paused: HashMap<String, bool> = HashMap::new();
+        let mut active_video_paths: HashSet<String> = HashSet::new();
+        for (mon_id, player) in &self.players {
+            let mon_fs = per_mon_fs
+                && (self.fullscreen_paused || self.paused_fullscreen_monitors.contains(mon_id));
+            let p = global_pause || mon_fs;
+            want_paused.insert(mon_id.clone(), p);
+            if !p && player.is_shared() {
+                active_video_paths.insert(crate::config::path_dedup_key(&player.source_path()));
+            }
+        }
+
+        let mut any_running = false;
+        for (mon_id, player) in self.players.iter_mut() {
+            let mut p = want_paused.get(mon_id).copied().unwrap_or(global_pause);
+            // Keep a shared MediaEngine ticking if at least one sibling monitor is unpaused.
+            if p && !global_pause && player.is_shared() {
+                let key = crate::config::path_dedup_key(&player.source_path());
+                if active_video_paths.contains(&key) {
+                    p = false;
+                }
+            }
+            player.set_paused(p);
+            if !p && !player.is_errored() {
+                any_running = true;
+            }
         }
 
         let sched = compute_timer_schedule(
-            paused,
+            !any_running,
             self.playable_live_count(),
             self.config.settings.pause_on_fullscreen,
             self.config.settings.pause_on_battery,
@@ -557,10 +844,14 @@ impl EngineState {
         );
         tray.set_frame_timer(sched.frame_active, sched.frame_interval_ms);
         tray.set_watcher_timer(sched.watcher_active);
+        tray.set_playlist_timer(
+            self.config.playlist.enabled || self.config.playlist.day_night_enabled,
+        );
 
+        let all_paused = !any_running && self.has_live();
         let tip = if !self.has_live() {
             "Bloom Live Wallpaper Studio — Static / Idle"
-        } else if paused {
+        } else if all_paused {
             "Bloom Live Wallpaper Studio — Live Paused"
         } else {
             "Bloom Live Wallpaper Studio — Live Playing"
@@ -612,11 +903,49 @@ impl EngineState {
         if let Some(theme) = patch.theme {
             self.config.settings.theme = theme;
         }
+        if let Some(accent) = patch.accent {
+            self.config.settings.accent = accent;
+            let sp = self.config.settings.shader_params;
+            let ck = self.config.settings.clock.clone();
+            for p in self.players.values_mut() {
+                p.set_shader_params(sp, accent, &ck);
+            }
+        }
+        if let Some(sp) = patch.shader_params {
+            let clean = sp.clamped();
+            self.config.settings.shader_params = clean;
+            let accent = self.config.settings.accent;
+            let ck = self.config.settings.clock.clone();
+            for p in self.players.values_mut() {
+                p.set_shader_params(clean, accent, &ck);
+            }
+        }
+        let mut clock_changed = false;
+        if let Some(ck) = patch.clock {
+            let clean_ck = ck.clamped();
+            let sp = self.config.settings.shader_params;
+            let accent = self.config.settings.accent;
+            for p in self.players.values_mut() {
+                p.set_shader_params(sp, accent, &clean_ck);
+            }
+            self.config.settings.clock = clean_ck;
+            clock_changed = true;
+        }
+        if let Some(show_cosmic) = patch.show_cosmic {
+            self.config.settings.show_cosmic = show_cosmic;
+        }
+        if let Some(onboarded) = patch.onboarding_completed {
+            self.config.settings.onboarding_completed = onboarded;
+        }
         if let Some(muted) = patch.muted {
             self.config.settings.muted = muted;
         }
         if let Some(vol) = patch.volume {
-            self.config.settings.volume = vol.clamp(0.0, 1.0);
+            self.config.settings.volume = if vol.is_finite() {
+                vol.clamp(0.0, 1.0)
+            } else {
+                0.4
+            };
         }
         for p in self.players.values() {
             p.set_audio(self.config.settings.muted, self.config.settings.volume);
@@ -626,7 +955,11 @@ impl EngineState {
             self.config.settings.pause_on_fullscreen = pf;
             if !pf {
                 self.fullscreen_paused = false;
+                self.paused_fullscreen_monitors.clear();
             }
+        }
+        if let Some(pmf) = patch.per_monitor_fullscreen {
+            self.config.settings.per_monitor_fullscreen = pmf;
         }
         if let Some(pb) = patch.pause_on_battery {
             self.config.settings.pause_on_battery = pb;
@@ -645,6 +978,9 @@ impl EngineState {
                 self.config.settings.apply_to_all = all;
                 reapply_monitors = true;
             }
+        }
+        if let Some(hk) = patch.global_hotkeys {
+            self.config.settings.global_hotkeys = hk;
         }
         if let Some(startup_flag) = patch.launch_on_startup {
             match set_startup_enabled(startup_flag) {
@@ -682,6 +1018,14 @@ impl EngineState {
             self.apply_all_configured(tray);
         } else {
             self.sync_playback_timer(tray);
+        }
+        if clock_changed {
+            #[cfg(target_os = "windows")]
+            for p in self.players.values_mut() {
+                if matches!(p, ActivePlayer::Shader(_)) {
+                    let _ = p.tick_frame();
+                }
+            }
         }
     }
 
@@ -740,11 +1084,60 @@ impl EngineState {
             .collect()
     }
 
+    fn apply_next_wallpaper(&mut self, tray: &TrayHost) -> bool {
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let Some(next_id) = self.config.next_wallpaper_id(seed) else {
+            return false;
+        };
+        self.manual_paused = false;
+        self.recovery_tracker.reset();
+        self.config.active_wallpaper_id = Some(next_id.clone());
+        if !self.config.settings.apply_to_all {
+            let mon_ids: Vec<String> = self.monitors.iter().map(|m| m.id.clone()).collect();
+            for mid in mon_ids {
+                self.config.per_monitor.insert(mid, next_id.clone());
+            }
+        }
+        self.last_playlist_rotate_at = Instant::now();
+        self.persist_config();
+        self.apply_all_configured(tray);
+        true
+    }
+
+    fn check_playlist_tick(&mut self, tray: &TrayHost) -> bool {
+        if self.config.playlist.day_night_enabled {
+            let hour = local_hour();
+            if let Some(target_id) = self.config.day_night_target_id(hour) {
+                if self.last_day_night_id.as_deref() != Some(target_id.as_str())
+                    || self.config.active_wallpaper_id.as_deref() != Some(target_id.as_str())
+                {
+                    self.last_day_night_id = Some(target_id.clone());
+                    self.config.active_wallpaper_id = Some(target_id);
+                    self.persist_config();
+                    self.apply_all_configured(tray);
+                    return true;
+                }
+            }
+        }
+        if self.config.playlist.enabled {
+            let interval =
+                Duration::from_secs(self.config.playlist.clamped_interval_minutes() as u64 * 60);
+            if self.last_playlist_rotate_at.elapsed() >= interval {
+                return self.apply_next_wallpaper(tray);
+            }
+        }
+        false
+    }
+
     fn ui_payload(&self) -> UiStatePayload {
         UiStatePayload::build(
             &self.config,
             &self.monitors,
             self.effective_pause_reason(),
+            self.paused_fullscreen_monitors.iter().cloned().collect(),
             self.has_live(),
             self.last_error.clone(),
             UiUpdateInfo {
@@ -837,6 +1230,7 @@ fn main() {
         None => return,
     };
     cleanup_stale_update_artifacts();
+    crate::vault::cleanup_partial_vault_downloads();
 
     let start_minimized_arg = std::env::args().any(|a| a == "--minimized");
 
@@ -847,16 +1241,22 @@ fn main() {
 
     let tray_proxy = proxy.clone();
     let tray_state = state.clone();
-    let tray = TrayHost::new(
+    let mut tray = TrayHost::new(
         move |action| {
             let ev = match action {
                 PlatformEvent::OpenUi => AppEvent::OpenUi,
                 PlatformEvent::TogglePause => AppEvent::TogglePause,
                 PlatformEvent::ToggleMute => AppEvent::ToggleMute,
+                PlatformEvent::ToggleEco => AppEvent::ToggleEco,
+                PlatformEvent::TogglePlaylist => AppEvent::TogglePlaylist,
+                PlatformEvent::NextWallpaper => AppEvent::NextWallpaper,
+                PlatformEvent::ApplySceneIdx(idx) => AppEvent::ApplySceneIdx(idx),
                 PlatformEvent::ToggleStartup => AppEvent::ToggleStartup,
                 PlatformEvent::Quit => AppEvent::Quit,
                 PlatformEvent::FrameTick => AppEvent::FrameTick,
                 PlatformEvent::WatcherTick => AppEvent::WatcherTick,
+                PlatformEvent::FullscreenChanged => AppEvent::FullscreenChanged,
+                PlatformEvent::PlaylistTick => AppEvent::PlaylistTick,
                 PlatformEvent::SessionLocked(locked) => AppEvent::SessionLocked(locked),
                 PlatformEvent::PowerSuspend => AppEvent::PowerSuspend,
                 PlatformEvent::PowerResume => AppEvent::PowerResume,
@@ -868,18 +1268,33 @@ fn main() {
         },
         move || {
             if let Ok(st) = tray_state.try_borrow() {
+                let scenes = st
+                    .config
+                    .scenes
+                    .iter()
+                    .map(|s| TraySceneItem {
+                        name: s.name.clone(),
+                        active: st.config.active_scene_id.as_deref() == Some(s.id.as_str()),
+                    })
+                    .collect();
                 TrayStateSnapshot {
                     paused: st.effective_pause_reason() != PauseReason::None,
                     muted: st.config.settings.muted,
+                    eco: st.config.settings.eco_mode,
+                    playlist_enabled: st.config.playlist.enabled,
                     startup: st.config.settings.launch_on_startup,
                     has_live: st.has_live(),
+                    scenes,
                 }
             } else {
                 TrayStateSnapshot {
                     paused: false,
                     muted: true,
+                    eco: false,
+                    playlist_enabled: false,
                     startup: false,
                     has_live: false,
+                    scenes: Vec::new(),
                 }
             }
         },
@@ -913,15 +1328,99 @@ fn main() {
                     added_builtin = true;
                 }
             }
-            if st.config.active_wallpaper_id.is_none() {
-                if let Some(first) = vault.entries().first() {
-                    st.config.active_wallpaper_id = Some(format!("cosmic_{}", first.id));
-                }
-            }
             if added_builtin {
                 st.persist_config();
             }
         }
+
+        // Register built-in offline procedural HLSL shaders (Windows D3D11) and prune removed ones.
+        #[cfg(target_os = "windows")]
+        {
+            let valid_shader_ids: HashSet<String> = crate::platform::BUILTIN_SHADERS
+                .iter()
+                .map(|sh| format!("shader_{}", sh.id))
+                .collect();
+            let before_len = st.config.wallpapers.len();
+            let stale_ids: HashSet<String> = st
+                .config
+                .wallpapers
+                .iter()
+                .filter(|w| crate::config::is_shader_path(&w.path) && !valid_shader_ids.contains(&w.id))
+                .map(|w| w.id.clone())
+                .collect();
+            let mut shader_changed = false;
+            if !stale_ids.is_empty() {
+                for w in &st.config.wallpapers {
+                    if stale_ids.contains(&w.id) {
+                        if let Some(tp) = &w.thumb_path {
+                            let _ = std::fs::remove_file(tp);
+                        }
+                    }
+                }
+                st.config.wallpapers.retain(|w| !stale_ids.contains(&w.id));
+                if st
+                    .config
+                    .active_wallpaper_id
+                    .as_deref()
+                    .is_some_and(|id| stale_ids.contains(id))
+                {
+                    st.config.active_wallpaper_id = None;
+                }
+                st.config.per_monitor.retain(|_, v| !stale_ids.contains(v));
+                st.config
+                    .playlist
+                    .item_ids
+                    .retain(|v| !stale_ids.contains(v));
+                if st
+                    .config
+                    .playlist
+                    .day_wallpaper_id
+                    .as_deref()
+                    .is_some_and(|id| stale_ids.contains(id))
+                {
+                    st.config.playlist.day_wallpaper_id = None;
+                }
+                if st
+                    .config
+                    .playlist
+                    .night_wallpaper_id
+                    .as_deref()
+                    .is_some_and(|id| stale_ids.contains(id))
+                {
+                    st.config.playlist.night_wallpaper_id = None;
+                }
+                for sc in &mut st.config.scenes {
+                    if sc
+                        .active_wallpaper_id
+                        .as_deref()
+                        .is_some_and(|id| stale_ids.contains(id))
+                    {
+                        sc.active_wallpaper_id = None;
+                    }
+                    sc.per_monitor.retain(|_, v| !stale_ids.contains(v));
+                }
+                shader_changed = st.config.wallpapers.len() != before_len;
+            }
+            for sh in crate::platform::BUILTIN_SHADERS {
+                let sid = format!("shader_{}", sh.id);
+                if !st.config.wallpapers.iter().any(|w| w.id == sid) {
+                    st.config.wallpapers.push(WallpaperItem {
+                        id: sid,
+                        name: sh.name.to_string(),
+                        path: shader_uri(sh.id),
+                        kind: WallpaperKind::Shader,
+                        thumb_path: None,
+                        added_at: 0,
+                    });
+                    shader_changed = true;
+                }
+            }
+            if shader_changed {
+                st.persist_config();
+            }
+        }
+
+        tray.set_global_hotkeys(st.config.settings.global_hotkeys);
 
         let has_configured =
             st.config.active_wallpaper_id.is_some() || !st.config.per_monitor.is_empty();
@@ -930,14 +1429,16 @@ fn main() {
             st.config.settings.start_minimized,
             has_configured,
             caps.supports_tray,
+            st.config.settings.onboarding_completed,
         ) {
             initial_open = false;
         }
         st.apply_all_configured(&tray);
+        trim_memory();
         for w in &st.config.wallpapers {
             if !crate::vault::is_vault_path(&w.path)
                 && w.thumb_path.as_ref().map(|p| !p.exists()).unwrap_or(true)
-                && w.path.exists()
+                && (crate::config::is_shader_path(&w.path) || w.path.exists())
             {
                 missing_thumbs.push((w.id.clone(), w.path.clone(), w.kind));
             }
@@ -947,13 +1448,11 @@ fn main() {
 
     {
         let st = state.borrow();
-        if configured_production_source().is_ok()
-            && should_auto_check(
-                st.config.updates.auto_check,
-                st.config.updates.last_checked_at,
-                now_epoch_secs(),
-            )
-        {
+        if should_auto_check(
+            st.config.updates.auto_check,
+            st.config.updates.last_checked_at,
+            now_epoch_secs(),
+        ) {
             let _ = proxy.send_event(AppEvent::CheckUpdates { manual: false });
         }
     }
@@ -976,6 +1475,7 @@ fn main() {
                     ui.hide();
                 }
                 state.borrow_mut().flush_pending_volume(&tray);
+                crate::config::flush_async_saves();
                 ui_window = None;
                 trim_memory();
                 #[cfg(not(target_os = "windows"))]
@@ -1042,7 +1542,7 @@ fn main() {
                     let is_builtin = st
                         .config
                         .find_wallpaper(&id)
-                        .is_some_and(|w| crate::vault::is_vault_path(&w.path));
+                        .is_some_and(|w| is_builtin_protected_path(&w.path));
                     if is_builtin {
                         return;
                     }
@@ -1166,22 +1666,26 @@ fn main() {
                         }
                     }
                 }
-                AppEvent::WatcherTick => {
-                    let mut changed = false;
+                AppEvent::FullscreenChanged => {
                     if let Ok(mut st) = state.try_borrow_mut() {
+                        if st.refresh_fullscreen_state(&tray) {
+                            if let Some(ui) = &ui_window {
+                                ui.push_state(&st.ui_payload());
+                            }
+                        }
+                    }
+                }
+                AppEvent::WatcherTick => {
+                    if let Ok(mut st) = state.try_borrow_mut() {
+                        let mut changed = false;
                         if st.has_live() {
-                            let fs = if st.config.settings.pause_on_fullscreen {
-                                is_fullscreen_app_active()
-                            } else {
-                                false
-                            };
+                            changed |= st.refresh_fullscreen_state(&tray);
                             let bat = if st.config.settings.pause_on_battery {
                                 is_on_battery()
                             } else {
                                 false
                             };
-                            if st.fullscreen_paused != fs || st.battery_paused != bat {
-                                st.fullscreen_paused = fs;
+                            if st.battery_paused != bat {
                                 st.battery_paused = bat;
                                 st.sync_playback_timer(&tray);
                                 changed = true;
@@ -1192,6 +1696,122 @@ fn main() {
                                 ui.push_state(&st.ui_payload());
                             }
                         }
+                    }
+                }
+                AppEvent::PlaylistTick => {
+                    let mut st = state.borrow_mut();
+                    if st.check_playlist_tick(&tray) {
+                        if let Some(ui) = &ui_window {
+                            ui.push_state(&st.ui_payload());
+                        }
+                    }
+                }
+                AppEvent::NextWallpaper => {
+                    let mut st = state.borrow_mut();
+                    if st.apply_next_wallpaper(&tray) {
+                        if let Some(ui) = &ui_window {
+                            ui.push_state(&st.ui_payload());
+                        }
+                    }
+                }
+                AppEvent::ToggleEco => {
+                    let mut st = state.borrow_mut();
+                    let next = !st.config.settings.eco_mode;
+                    st.apply_settings_patch(
+                        SettingsPatch {
+                            eco_mode: Some(next),
+                            ..Default::default()
+                        },
+                        &tray,
+                    );
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                }
+                AppEvent::TogglePlaylist => {
+                    let mut st = state.borrow_mut();
+                    st.config.playlist.enabled = !st.config.playlist.enabled;
+                    st.last_playlist_rotate_at = Instant::now();
+                    st.persist_config();
+                    st.sync_playback_timer(&tray);
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                }
+                AppEvent::ApplySceneIdx(idx) => {
+                    let mut st = state.borrow_mut();
+                    if let Some(id) = st.config.scenes.get(idx).map(|s| s.id.clone()) {
+                        if st.config.apply_scene(&id) {
+                            st.manual_paused = false;
+                            st.persist_config();
+                            st.apply_all_configured(&tray);
+                            if let Some(ui) = &ui_window {
+                                ui.set_theme(st.config.settings.theme == ThemeMode::Dark);
+                                ui.push_state(&st.ui_payload());
+                            }
+                        }
+                    }
+                }
+                AppEvent::SaveScene(name) => {
+                    let mut st = state.borrow_mut();
+                    st.config.save_scene(&name);
+                    st.persist_config();
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                }
+                AppEvent::ApplyScene(id) => {
+                    let mut st = state.borrow_mut();
+                    if st.config.apply_scene(&id) {
+                        st.manual_paused = false;
+                        st.persist_config();
+                        st.apply_all_configured(&tray);
+                        if let Some(ui) = &ui_window {
+                            ui.set_theme(st.config.settings.theme == ThemeMode::Dark);
+                            ui.push_state(&st.ui_payload());
+                        }
+                    }
+                }
+                AppEvent::DeleteScene(id) => {
+                    let mut st = state.borrow_mut();
+                    if st.config.delete_scene(&id) {
+                        st.persist_config();
+                        if let Some(ui) = &ui_window {
+                            ui.push_state(&st.ui_payload());
+                        }
+                    }
+                }
+                AppEvent::UpdatePlaylist(playlist) => {
+                    let mut st = state.borrow_mut();
+                    st.config.playlist = playlist;
+                    st.last_playlist_rotate_at = Instant::now();
+                    st.last_day_night_id = None;
+                    st.persist_config();
+                    let _ = st.check_playlist_tick(&tray);
+                    st.sync_playback_timer(&tray);
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                }
+                AppEvent::UpdateShaderParams(params) => {
+                    let mut st = state.borrow_mut();
+                    let clean = params.clamped();
+                    st.config.settings.shader_params = clean;
+                    let accent = st.config.settings.accent;
+                    let ck = st.config.settings.clock.clone();
+                    for p in st.players.values_mut() {
+                        p.set_shader_params(clean, accent, &ck);
+                    }
+                    st.persist_config();
+                    // If a shader is paused, tick once so slider tweaks reflect instantly.
+                    #[cfg(target_os = "windows")]
+                    for p in st.players.values_mut() {
+                        if matches!(p, ActivePlayer::Shader(_)) {
+                            let _ = p.tick_frame();
+                        }
+                    }
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
                     }
                 }
                 AppEvent::VolumeSaveTick => {
@@ -1238,7 +1858,11 @@ fn main() {
                     st.last_resume_at = Some(now);
                     st.recovery_tracker.reset();
                     log_line("Power resume: restoring display host and wallpaper playback");
-                    st.reconcile_wallpapers(&tray, true);
+                    if st.config.playlist.on_wake {
+                        let _ = st.apply_next_wallpaper(&tray);
+                    } else {
+                        st.reconcile_wallpapers(&tray, true);
+                    }
                     if let Some(ui) = &ui_window {
                         ui.push_state(&st.ui_payload());
                     }
@@ -1272,16 +1896,8 @@ fn main() {
                     let next = !st.config.settings.muted;
                     st.apply_settings_patch(
                         SettingsPatch {
-                            fit_mode: None,
-                            theme: None,
                             muted: Some(next),
-                            volume: None,
-                            pause_on_fullscreen: None,
-                            pause_on_battery: None,
-                            eco_mode: None,
-                            launch_on_startup: None,
-                            start_minimized: None,
-                            apply_to_all: None,
+                            ..Default::default()
                         },
                         &tray,
                     );
@@ -1294,16 +1910,8 @@ fn main() {
                     let next = !st.config.settings.launch_on_startup;
                     st.apply_settings_patch(
                         SettingsPatch {
-                            fit_mode: None,
-                            theme: None,
-                            muted: None,
-                            volume: None,
-                            pause_on_fullscreen: None,
-                            pause_on_battery: None,
-                            eco_mode: None,
                             launch_on_startup: Some(next),
-                            start_minimized: None,
-                            apply_to_all: None,
+                            ..Default::default()
                         },
                         &tray,
                     );
@@ -1348,13 +1956,12 @@ fn main() {
                 AppEvent::ApplyWallpaper { id, monitor_id } => {
                     let mut st = state.borrow_mut();
                     let caps = platform_capabilities();
-                    let is_video = st
-                        .config
-                        .find_wallpaper(&id)
-                        .is_some_and(|w| w.kind == WallpaperKind::Video);
-                    if is_video && !caps.supports_live {
+                    let is_live_kind = st.config.find_wallpaper(&id).is_some_and(|w| {
+                        matches!(w.kind, WallpaperKind::Video | WallpaperKind::Shader)
+                    });
+                    if is_live_kind && !caps.supports_live {
                         st.last_error = Some(format!(
-                            "Live video wallpapers are not supported on {}. Static image wallpapers work normally.",
+                            "Live wallpapers are not supported on {}. Static image wallpapers work normally.",
                             caps.os_label
                         ));
                         if let Some(ui) = &ui_window {
@@ -1371,9 +1978,15 @@ fn main() {
                         } else if let Some(mid) = monitor_id {
                             st.config.per_monitor.insert(mid, id);
                         }
-                        st.apply_all_configured(&tray);
+                        // Push selection immediately before D3D11/Media Foundation player setup.
+                        if let Some(ui) = &ui_window {
+                            ui.push_state(&st.ui_payload());
+                        }
                         st.persist_config();
-                        trim_memory();
+                        st.apply_all_configured(&tray);
+                        if ui_window.is_none() {
+                            trim_memory();
+                        }
                         if let Some(ui) = &ui_window {
                             ui.push_state(&st.ui_payload());
                         }
@@ -1384,7 +1997,7 @@ fn main() {
                     let is_builtin = st
                         .config
                         .find_wallpaper(&id)
-                        .is_some_and(|w| crate::vault::is_vault_path(&w.path));
+                        .is_some_and(|w| is_builtin_protected_path(&w.path));
                     if is_builtin {
                         return;
                     }
@@ -1393,7 +2006,9 @@ fn main() {
                     st.config.remove_wallpaper(&id);
                     if was_active {
                         st.apply_all_configured(&tray);
-                        trim_memory();
+                        if ui_window.is_none() {
+                            trim_memory();
+                        }
                     }
                     st.persist_config();
                     if let Some(ui) = &ui_window {
@@ -1407,7 +2022,9 @@ fn main() {
                     st.config.per_monitor.clear();
                     st.sync_playback_timer(&tray);
                     st.persist_config();
-                    trim_memory();
+                    if ui_window.is_none() {
+                        trim_memory();
+                    }
                     if let Some(ui) = &ui_window {
                         ui.push_state(&st.ui_payload());
                     }
@@ -1415,10 +2032,17 @@ fn main() {
                 AppEvent::UpdateSettings(patch) => {
                     let mut st = state.borrow_mut();
                     let vol_only = is_volume_only_patch(&patch);
+                    let theme_changed = patch.theme.is_some();
+                    let hk_changed = patch.global_hotkeys;
                     st.apply_settings_patch(patch, &tray);
+                    if let Some(hk) = hk_changed {
+                        tray.set_global_hotkeys(hk);
+                    }
                     if !vol_only {
                         if let Some(ui) = &ui_window {
-                            ui.set_theme(st.config.settings.theme == ThemeMode::Dark);
+                            if theme_changed {
+                                ui.set_theme(st.config.settings.theme == ThemeMode::Dark);
+                            }
                             ui.push_state(&st.ui_payload());
                         }
                     }
@@ -1490,10 +2114,7 @@ fn main() {
                             if manual {
                                 st.update_state = UpdateState::Error { message: err };
                             } else {
-                                st.update_state = match configured_production_source() {
-                                    Ok(_) => UpdateState::Idle,
-                                    Err(reason) => UpdateState::NotConfigured { reason },
-                                };
+                                st.update_state = UpdateState::Idle;
                             }
                         }
                     }
@@ -1637,6 +2258,7 @@ fn main() {
                         }
                     };
                     if outcome == Some(true) {
+                        crate::config::flush_async_saves();
                         ui_window = None;
                         state.borrow_mut().players.clear();
                         *control_flow = ControlFlow::Exit;
@@ -1668,22 +2290,16 @@ fn main() {
                     // Instant offline switch when this tier is already cached locally
                     if crate::vault::is_tier_cached(tier) {
                         crate::vault::write_installed_tier_marker(tier);
+                        crate::vault::invalidate_vault_cache();
                         st.cosmic_state = crate::vault::CosmicPackState::Idle;
                         log_line(&format!(
                             "cosmic vault switched offline to cached tier: {}",
                             tier.as_str()
                         ));
-                        let active_is_vault = st
-                            .config
-                            .active_wallpaper_id
-                            .as_deref()
-                            .and_then(|id| st.config.find_wallpaper(id))
-                            .is_some_and(|w| crate::vault::is_vault_path(&w.path));
-                        if active_is_vault {
-                            st.players.clear();
-                            st.apply_all_configured(&tray);
-                            trim_memory();
+                        if let Some(ui) = &ui_window {
+                            ui.push_state(&st.ui_payload());
                         }
+                        st.reload_active_vault_players(&tray, ui_window.is_none());
                         if let Some(ui) = &ui_window {
                             ui.push_state(&st.ui_payload());
                         }
@@ -1704,6 +2320,16 @@ fn main() {
                 AppEvent::CancelCosmicDownload => {
                     let st = state.borrow();
                     st.cosmic_cancel.store(true, Ordering::SeqCst);
+                }
+                AppEvent::OptimizeMemory => {
+                    crate::vault::cleanup_partial_vault_downloads();
+                    cleanup_stale_update_artifacts();
+                    crate::vault::invalidate_vault_cache();
+                    trim_memory();
+                    log_line("manual memory trim & temp cleanup completed");
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&state.borrow().ui_payload());
+                    }
                 }
                 AppEvent::CosmicDownloadProgress {
                     tier,
@@ -1737,6 +2363,7 @@ fn main() {
                         st.cosmic_state = crate::vault::CosmicPackState::Error { message: msg };
                     } else {
                         st.cosmic_state = crate::vault::CosmicPackState::Idle;
+                        crate::vault::invalidate_vault_cache();
                         if let Some(vault) = crate::vault::Vault::open_default() {
                             log_line(&format!(
                                 "cosmic vault updated to {}: {} protected wallpaper(s)",
@@ -1756,25 +2383,9 @@ fn main() {
                                     });
                                 }
                             }
-                            if st.config.active_wallpaper_id.is_none() {
-                                if let Some(first) = vault.entries().first() {
-                                    st.config.active_wallpaper_id =
-                                        Some(format!("cosmic_{}", first.id));
-                                }
-                            }
                             st.persist_config();
-                            // Reload active vault wallpaper(s) seamlessly at the newly downloaded resolution.
-                            let active_is_vault = st
-                                .config
-                                .active_wallpaper_id
-                                .as_deref()
-                                .and_then(|id| st.config.find_wallpaper(id))
-                                .is_some_and(|w| crate::vault::is_vault_path(&w.path));
-                            if active_is_vault {
-                                st.players.clear();
-                                st.apply_all_configured(&tray);
-                                trim_memory();
-                            }
+                            // Reload active vault wallpaper(s) across all monitors at the new tier.
+                            st.reload_active_vault_players(&tray, ui_window.is_none());
                         }
                     }
                     if let Some(ui) = &ui_window {
@@ -1791,6 +2402,7 @@ fn main() {
                 }
                 AppEvent::Quit => {
                     state.borrow_mut().flush_pending_volume(&tray);
+                    crate::config::flush_async_saves();
                     ui_window = None;
                     state.borrow_mut().players.clear();
                     *control_flow = ControlFlow::Exit;
@@ -1798,6 +2410,7 @@ fn main() {
             },
             Event::LoopDestroyed => {
                 state.borrow_mut().flush_pending_volume(&tray);
+                crate::config::flush_async_saves();
                 state.borrow_mut().players.clear();
             }
             _ => {}
@@ -1853,16 +2466,8 @@ mod tests {
     #[test]
     fn volume_only_patch_detection() {
         let vol_only = SettingsPatch {
-            fit_mode: None,
-            theme: None,
-            muted: None,
             volume: Some(0.75),
-            pause_on_fullscreen: None,
-            pause_on_battery: None,
-            eco_mode: None,
-            launch_on_startup: None,
-            start_minimized: None,
-            apply_to_all: None,
+            ..Default::default()
         };
         assert!(is_volume_only_patch(&vol_only));
 
@@ -2019,11 +2624,12 @@ mod tests {
 
     #[test]
     fn start_minimized_requires_tray_and_active_wallpaper() {
-        assert!(!should_start_minimized(false, true, true, false));
-        assert!(!should_start_minimized(true, true, true, false));
-        assert!(!should_start_minimized(true, true, false, true));
-        assert!(should_start_minimized(false, true, true, true));
-        assert!(should_start_minimized(true, false, true, true));
-        assert!(!should_start_minimized(false, false, true, true));
+        assert!(!should_start_minimized(false, true, true, false, true));
+        assert!(!should_start_minimized(true, true, true, false, true));
+        assert!(!should_start_minimized(true, true, false, true, true));
+        assert!(!should_start_minimized(true, true, true, true, false));
+        assert!(should_start_minimized(false, true, true, true, true));
+        assert!(should_start_minimized(true, false, true, true, true));
+        assert!(!should_start_minimized(false, false, true, true, true));
     }
 }

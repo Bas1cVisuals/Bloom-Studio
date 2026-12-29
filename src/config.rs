@@ -4,7 +4,89 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{mpsc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+enum ConfigWriteMsg {
+    Write { path: PathBuf, json: String },
+    Flush(mpsc::SyncSender<()>),
+}
+
+fn config_writer_tx() -> &'static mpsc::Sender<ConfigWriteMsg> {
+    static TX: OnceLock<mpsc::Sender<ConfigWriteMsg>> = OnceLock::new();
+    TX.get_or_init(|| {
+        let (tx, rx) = mpsc::channel::<ConfigWriteMsg>();
+        let _ = std::thread::Builder::new()
+            .name("bloom-config-writer".into())
+            .spawn(move || {
+                while let Ok(msg) = rx.recv() {
+                    let mut pending: HashMap<PathBuf, String> = HashMap::new();
+                    let mut flush_waiters: Vec<mpsc::SyncSender<()>> = Vec::new();
+                    match msg {
+                        ConfigWriteMsg::Write { path, json } => {
+                            pending.insert(path, json);
+                        }
+                        ConfigWriteMsg::Flush(done) => flush_waiters.push(done),
+                    }
+                    // Coalesce burst writes into one atomic write per target path.
+                    while let Ok(next) = rx.try_recv() {
+                        match next {
+                            ConfigWriteMsg::Write { path, json } => {
+                                pending.insert(path, json);
+                            }
+                            ConfigWriteMsg::Flush(done) => flush_waiters.push(done),
+                        }
+                    }
+                    for (path, json) in pending {
+                        if let Err(e) = write_atomic_json(&path, &json) {
+                            let log_dir = AppConfig::data_dir();
+                            let _ = fs::create_dir_all(&log_dir);
+                            let log_path = log_dir.join("aurapaper.log");
+                            if let Ok(mut f) = fs::OpenOptions::new()
+                                .create(true)
+                                .append(true)
+                                .open(log_path)
+                            {
+                                use std::io::Write;
+                                let _ = writeln!(f, "Async config save failed: {e:#}");
+                            }
+                        }
+                    }
+                    for waiter in flush_waiters {
+                        let _ = waiter.send(());
+                    }
+                }
+            });
+        tx
+    })
+}
+
+fn write_atomic_json(path: &Path, json: &str) -> Result<()> {
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .context("Config path has no parent directory")?;
+    fs::create_dir_all(dir).with_context(|| format!("create dir {}", dir.display()))?;
+    let tmp = path.with_extension("json.tmp");
+    {
+        let mut f = fs::File::create(&tmp).with_context(|| format!("write {}", tmp.display()))?;
+        use std::io::Write;
+        f.write_all(json.as_bytes())
+            .with_context(|| format!("write {}", tmp.display()))?;
+        let _ = f.sync_all();
+    }
+    fs::rename(&tmp, path)
+        .with_context(|| format!("replace {} with {}", path.display(), tmp.display()))?;
+    Ok(())
+}
+
+/// Blocks until all queued background config writes have been atomically persisted.
+pub fn flush_async_saves() {
+    let (done_tx, done_rx) = mpsc::sync_channel(1);
+    if config_writer_tx().send(ConfigWriteMsg::Flush(done_tx)).is_ok() {
+        let _ = done_rx.recv_timeout(std::time::Duration::from_secs(2));
+    }
+}
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 3;
 
@@ -12,11 +94,39 @@ fn default_legacy_schema_version() -> u32 {
     1
 }
 
+pub const SHADER_URI_PREFIX: &str = "bloom-shader://";
+
+pub fn shader_uri(id: &str) -> PathBuf {
+    PathBuf::from(format!("{SHADER_URI_PREFIX}{id}"))
+}
+
+pub fn shader_id_from_path(path: &Path) -> Option<String> {
+    let s = path.to_string_lossy();
+    let rest = s
+        .strip_prefix(SHADER_URI_PREFIX)
+        .or_else(|| s.strip_prefix("bloom-shader:\\\\"))?;
+    let id = rest.trim_matches(['/', '\\']);
+    if id.is_empty() {
+        None
+    } else {
+        Some(id.to_string())
+    }
+}
+
+pub fn is_shader_path(path: &Path) -> bool {
+    shader_id_from_path(path).is_some()
+}
+
+pub fn is_builtin_protected_path(path: &Path) -> bool {
+    crate::vault::is_vault_path(path) || is_shader_path(path)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WallpaperKind {
     Static,
     Video,
+    Shader,
 }
 
 impl WallpaperKind {
@@ -47,6 +157,290 @@ pub enum ThemeMode {
     Light,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum AccentMode {
+    #[default]
+    Teal,
+    Mono,
+    Indigo,
+    Amber,
+    Rose,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ShaderParams {
+    pub speed: f32,
+    pub intensity: f32,
+    pub hue_shift: f32,
+    pub sync_accent: bool,
+}
+
+impl Default for ShaderParams {
+    fn default() -> Self {
+        Self {
+            speed: 1.0,
+            intensity: 1.0,
+            hue_shift: 0.0,
+            sync_accent: false,
+        }
+    }
+}
+
+impl ShaderParams {
+    pub fn clamped(mut self) -> Self {
+        self.speed = if self.speed.is_finite() {
+            self.speed.clamp(0.2, 2.5)
+        } else {
+            1.0
+        };
+        self.intensity = if self.intensity.is_finite() {
+            self.intensity.clamp(0.4, 1.6)
+        } else {
+            1.0
+        };
+        self.hue_shift = if self.hue_shift.is_finite() {
+            self.hue_shift.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        self
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ClockColorMode {
+    #[default]
+    White,
+    Accent,
+    Warm,
+    Dark,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ClockStyle {
+    #[default]
+    Quartz,
+    Tube,
+    Matrix,
+    Analog,
+    Font,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ColonMode {
+    Off,
+    Solid,
+    #[default]
+    Pulse,
+    Tick,
+}
+
+fn default_clock_unit() -> f32 {
+    1.0
+}
+
+fn default_clock_opacity() -> f32 {
+    0.92
+}
+
+fn default_clock_glow() -> f32 {
+    0.25
+}
+
+fn default_clock_pos() -> f32 {
+    0.5
+}
+
+fn default_clock_ghost() -> f32 {
+    0.0
+}
+
+fn default_clock_font_family() -> String {
+    "Segoe UI Variable Display".to_string()
+}
+
+fn default_clock_font_weight() -> u16 {
+    300
+}
+
+pub fn sanitize_font_family(raw: &str) -> String {
+    let cleaned: String = raw
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control() && *c != '<' && *c != '>')
+        .take(64)
+        .collect();
+    if cleaned.is_empty() {
+        default_clock_font_family()
+    } else {
+        cleaned
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ClockConfig {
+    pub enabled: bool,
+    pub style: ClockStyle,
+    #[serde(default = "default_true")]
+    pub use_24h: bool,
+    #[serde(default = "default_true")]
+    pub show_seconds: bool,
+    #[serde(default = "default_true")]
+    pub leading_zero: bool,
+    #[serde(default = "default_true")]
+    pub blink_colon: bool,
+    pub colon_mode: ColonMode,
+    pub smooth_sweep: bool,
+    pub backing_plate: bool,
+    #[serde(default = "default_clock_unit")]
+    pub size: f32,
+    #[serde(default = "default_clock_pos")]
+    pub pos_x: f32,
+    #[serde(default = "default_clock_pos")]
+    pub pos_y: f32,
+    #[serde(default = "default_clock_opacity")]
+    pub opacity: f32,
+    #[serde(default = "default_clock_glow")]
+    pub glow: f32,
+    #[serde(default = "default_clock_unit")]
+    pub thickness: f32,
+    #[serde(default = "default_clock_unit")]
+    pub spacing: f32,
+    pub slant: f32,
+    #[serde(default = "default_clock_ghost")]
+    pub ghost: f32,
+    pub color: ClockColorMode,
+    #[serde(default = "default_clock_font_family")]
+    pub font_family: String,
+    #[serde(default = "default_clock_font_weight")]
+    pub font_weight: u16,
+}
+
+impl Default for ClockConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            style: ClockStyle::Quartz,
+            use_24h: true,
+            show_seconds: true,
+            leading_zero: true,
+            blink_colon: true,
+            colon_mode: ColonMode::Pulse,
+            smooth_sweep: true,
+            backing_plate: false,
+            size: 1.0,
+            pos_x: 0.5,
+            pos_y: 0.5,
+            opacity: 0.92,
+            glow: 0.25,
+            thickness: 1.0,
+            spacing: 1.0,
+            slant: 0.0,
+            ghost: 0.0,
+            color: ClockColorMode::White,
+            font_family: default_clock_font_family(),
+            font_weight: default_clock_font_weight(),
+        }
+    }
+}
+
+impl ClockConfig {
+    pub fn clamped(mut self) -> Self {
+        let clamp_finite = |v: f32, lo: f32, hi: f32, def: f32| -> f32 {
+            if v.is_finite() {
+                v.clamp(lo, hi)
+            } else {
+                def
+            }
+        };
+        self.size = clamp_finite(self.size, 0.35, 2.4, 1.0);
+        self.pos_x = clamp_finite(self.pos_x, 0.05, 0.95, 0.5);
+        self.pos_y = clamp_finite(self.pos_y, 0.05, 0.95, 0.5);
+        self.opacity = clamp_finite(self.opacity, 0.15, 1.0, 0.92);
+        self.glow = clamp_finite(self.glow, 0.0, 1.0, 0.25);
+        self.thickness = clamp_finite(self.thickness, 0.5, 1.6, 1.0);
+        self.spacing = clamp_finite(self.spacing, 0.7, 1.5, 1.0);
+        self.slant = clamp_finite(self.slant, 0.0, 0.32, 0.0);
+        self.ghost = clamp_finite(self.ghost, 0.0, 0.35, 0.0);
+        self.font_family = sanitize_font_family(&self.font_family);
+        self.font_weight = ((self.font_weight.clamp(100, 900) + 50) / 100) * 100;
+        self
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SceneProfile {
+    pub id: String,
+    pub name: String,
+    pub active_wallpaper_id: Option<String>,
+    #[serde(default)]
+    pub per_monitor: HashMap<String, String>,
+    #[serde(default)]
+    pub fit_mode: FitMode,
+    #[serde(default = "default_true")]
+    pub apply_to_all: bool,
+    #[serde(default = "default_true")]
+    pub muted: bool,
+    #[serde(default)]
+    pub eco_mode: bool,
+    #[serde(default)]
+    pub theme: ThemeMode,
+    #[serde(default)]
+    pub accent: AccentMode,
+    #[serde(default)]
+    pub shader_params: ShaderParams,
+    #[serde(default)]
+    pub clock: ClockConfig,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlaylistConfig {
+    pub enabled: bool,
+    pub interval_minutes: u32,
+    pub shuffle: bool,
+    pub on_wake: bool,
+    pub item_ids: Vec<String>,
+    pub day_night_enabled: bool,
+    pub day_start_hour: u8,
+    pub night_start_hour: u8,
+    pub day_wallpaper_id: Option<String>,
+    pub night_wallpaper_id: Option<String>,
+}
+
+impl Default for PlaylistConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            interval_minutes: 30,
+            shuffle: false,
+            on_wake: false,
+            item_ids: Vec::new(),
+            day_night_enabled: false,
+            day_start_hour: 7,
+            night_start_hour: 19,
+            day_wallpaper_id: None,
+            night_wallpaper_id: None,
+        }
+    }
+}
+
+impl PlaylistConfig {
+    pub fn clamped_interval_minutes(&self) -> u32 {
+        self.interval_minutes.clamp(1, 1440)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WallpaperItem {
     pub id: String,
@@ -62,14 +456,27 @@ pub struct WallpaperItem {
 pub struct Settings {
     pub fit_mode: FitMode,
     pub theme: ThemeMode,
+    pub accent: AccentMode,
     pub muted: bool,
     pub volume: f32,
     pub pause_on_fullscreen: bool,
+    #[serde(default = "default_true")]
+    pub per_monitor_fullscreen: bool,
     pub pause_on_battery: bool,
     pub eco_mode: bool,
     pub launch_on_startup: bool,
     pub start_minimized: bool,
     pub apply_to_all: bool,
+    #[serde(default = "default_true")]
+    pub show_cosmic: bool,
+    #[serde(default)]
+    pub onboarding_completed: bool,
+    #[serde(default)]
+    pub global_hotkeys: bool,
+    #[serde(default)]
+    pub shader_params: ShaderParams,
+    #[serde(default)]
+    pub clock: ClockConfig,
 }
 
 impl Default for Settings {
@@ -77,14 +484,21 @@ impl Default for Settings {
         Self {
             fit_mode: FitMode::Fill,
             theme: ThemeMode::Dark,
+            accent: AccentMode::Teal,
             muted: true,
             volume: 0.4,
             pause_on_fullscreen: true,
+            per_monitor_fullscreen: true,
             pause_on_battery: true,
             eco_mode: false,
             launch_on_startup: false,
             start_minimized: true,
             apply_to_all: true,
+            show_cosmic: true,
+            onboarding_completed: false,
+            global_hotkeys: false,
+            shader_params: ShaderParams::default(),
+            clock: ClockConfig::default(),
         }
     }
 }
@@ -99,6 +513,12 @@ pub struct AppConfig {
     pub per_monitor: HashMap<String, String>,
     pub settings: Settings,
     pub updates: UpdateConfig,
+    #[serde(default)]
+    pub scenes: Vec<SceneProfile>,
+    #[serde(default)]
+    pub active_scene_id: Option<String>,
+    #[serde(default)]
+    pub playlist: PlaylistConfig,
 }
 
 impl Default for AppConfig {
@@ -110,6 +530,9 @@ impl Default for AppConfig {
             per_monitor: HashMap::new(),
             settings: Settings::default(),
             updates: UpdateConfig::default(),
+            scenes: Vec::new(),
+            active_scene_id: None,
+            playlist: PlaylistConfig::default(),
         }
     }
 }
@@ -208,8 +631,10 @@ impl AppConfig {
                 return (Self::default(), report);
             }
         };
+        // Strip UTF-8 BOM (PowerShell 5.1 / Notepad) so valid configs are never treated as corrupt.
+        let clean_raw = raw.trim_start_matches('\u{feff}');
 
-        let mut cfg = match serde_json::from_str::<Self>(&raw) {
+        let mut cfg = match serde_json::from_str::<Self>(clean_raw) {
             Ok(c) => c,
             Err(e) => {
                 let bak = path.with_extension("json.corrupt.bak");
@@ -279,6 +704,21 @@ impl AppConfig {
         Self::save_to_path(self, &Self::config_path())
     }
 
+    /// Serializes on the caller thread and performs the atomic disk write + sync_all
+    /// on a dedicated coalescing background thread so UI clicks never stall on NTFS.
+    pub fn save_async(&self) -> Result<()> {
+        let path = Self::config_path();
+        let thumbs = Self::thumbs_dir();
+        if !thumbs.exists() {
+            let _ = fs::create_dir_all(&thumbs);
+        }
+        let json = serde_json::to_string_pretty(self)?;
+        config_writer_tx()
+            .send(ConfigWriteMsg::Write { path, json })
+            .map_err(|_| anyhow::anyhow!("config writer thread unavailable"))?;
+        Ok(())
+    }
+
     pub fn save_to_path(&self, path: &Path) -> Result<()> {
         let dir = path
             .parent()
@@ -291,12 +731,8 @@ impl AppConfig {
                 .with_context(|| format!("create dir {}", thumbs.display()))?;
         }
 
-        let tmp = path.with_extension("json.tmp");
         let json = serde_json::to_string_pretty(self)?;
-        fs::write(&tmp, json).with_context(|| format!("write {}", tmp.display()))?;
-        fs::rename(&tmp, path)
-            .with_context(|| format!("replace {} with {}", path.display(), tmp.display()))?;
-        Ok(())
+        write_atomic_json(path, &json)
     }
 
     pub fn add_wallpaper(
@@ -351,8 +787,8 @@ impl AppConfig {
 
     pub fn remove_wallpaper(&mut self, id: &str) -> bool {
         if let Some(item) = self.wallpapers.iter().find(|w| w.id == id) {
-            // In-house vault wallpapers are permanently protected and cannot be removed.
-            if crate::vault::is_vault_path(&item.path) {
+            // In-house vault & built-in shader wallpapers are protected and cannot be removed.
+            if is_builtin_protected_path(&item.path) {
                 return false;
             }
             if let Some(thumb) = &item.thumb_path {
@@ -365,6 +801,19 @@ impl AppConfig {
             self.active_wallpaper_id = None;
         }
         self.per_monitor.retain(|_, v| v != id);
+        self.playlist.item_ids.retain(|v| v != id);
+        if self.playlist.day_wallpaper_id.as_deref() == Some(id) {
+            self.playlist.day_wallpaper_id = None;
+        }
+        if self.playlist.night_wallpaper_id.as_deref() == Some(id) {
+            self.playlist.night_wallpaper_id = None;
+        }
+        for s in &mut self.scenes {
+            if s.active_wallpaper_id.as_deref() == Some(id) {
+                s.active_wallpaper_id = None;
+            }
+            s.per_monitor.retain(|_, v| v != id);
+        }
         self.wallpapers.len() != before
     }
 
@@ -391,6 +840,13 @@ impl AppConfig {
         id: &str,
         new_path: PathBuf,
     ) -> std::result::Result<(PathBuf, WallpaperKind), String> {
+        if let Some(existing) = self.wallpapers.iter().find(|w| w.id == id) {
+            if is_builtin_protected_path(&existing.path) {
+                return Err(
+                    "Built-in wallpapers are protected and cannot be relocated.".to_string(),
+                );
+            }
+        }
         Self::validate_import_path(&new_path)?;
         let kind = WallpaperKind::from_path(&new_path)
             .ok_or_else(|| "Unsupported wallpaper file type.".to_string())?;
@@ -427,10 +883,151 @@ impl AppConfig {
     }
 
     pub fn is_item_missing(item: &WallpaperItem) -> bool {
-        if crate::vault::is_vault_path(&item.path) {
+        if is_builtin_protected_path(&item.path) {
             return false;
         }
         !item.path.exists()
+    }
+
+    pub fn save_scene(&mut self, raw_name: &str) -> SceneProfile {
+        let name = raw_name.trim();
+        let clean_name = if name.is_empty() {
+            format!("Scene {}", self.scenes.len() + 1)
+        } else {
+            name.chars().take(40).collect()
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let mut id = format!("scene_{now}");
+        let existing_ids: HashSet<&str> = self.scenes.iter().map(|s| s.id.as_str()).collect();
+        let mut n = 1u32;
+        while existing_ids.contains(id.as_str()) {
+            id = format!("scene_{now}_{n}");
+            n += 1;
+        }
+        let profile = SceneProfile {
+            id: id.clone(),
+            name: clean_name,
+            active_wallpaper_id: self.active_wallpaper_id.clone(),
+            per_monitor: self.per_monitor.clone(),
+            fit_mode: self.settings.fit_mode,
+            apply_to_all: self.settings.apply_to_all,
+            muted: self.settings.muted,
+            eco_mode: self.settings.eco_mode,
+            theme: self.settings.theme,
+            accent: self.settings.accent,
+            shader_params: self.settings.shader_params.clamped(),
+            clock: self.settings.clock.clone().clamped(),
+        };
+        self.scenes.push(profile.clone());
+        self.active_scene_id = Some(id);
+        profile
+    }
+
+    pub fn apply_scene(&mut self, id: &str) -> bool {
+        let Some(scene) = self.scenes.iter().find(|s| s.id == id).cloned() else {
+            return false;
+        };
+        self.active_wallpaper_id = scene
+            .active_wallpaper_id
+            .filter(|wid| self.find_wallpaper(wid).is_some());
+        self.per_monitor = scene
+            .per_monitor
+            .into_iter()
+            .filter(|(_, wid)| self.find_wallpaper(wid).is_some())
+            .collect();
+        self.settings.fit_mode = scene.fit_mode;
+        self.settings.apply_to_all = scene.apply_to_all;
+        self.settings.muted = scene.muted;
+        self.settings.eco_mode = scene.eco_mode;
+        self.settings.theme = scene.theme;
+        self.settings.accent = scene.accent;
+        self.settings.shader_params = scene.shader_params.clamped();
+        self.settings.clock = scene.clock.clone().clamped();
+        self.active_scene_id = Some(scene.id);
+        true
+    }
+
+    pub fn delete_scene(&mut self, id: &str) -> bool {
+        let before = self.scenes.len();
+        self.scenes.retain(|s| s.id != id);
+        if self.active_scene_id.as_deref() == Some(id) {
+            self.active_scene_id = None;
+        }
+        self.scenes.len() != before
+    }
+
+    pub fn playlist_pool(&self) -> Vec<String> {
+        let source_ids: Vec<&str> = if self.playlist.item_ids.is_empty() {
+            self.wallpapers
+                .iter()
+                .filter(|w| !Self::is_item_missing(w))
+                .filter(|w| self.settings.show_cosmic || !crate::vault::is_vault_path(&w.path))
+                .map(|w| w.id.as_str())
+                .collect()
+        } else {
+            self.playlist
+                .item_ids
+                .iter()
+                .map(|s| s.as_str())
+                .filter(|id| {
+                    self.find_wallpaper(id)
+                        .is_some_and(|w| !Self::is_item_missing(w))
+                })
+                .collect()
+        };
+        source_ids.into_iter().map(str::to_string).collect()
+    }
+
+    pub fn next_wallpaper_id(&self, seed: u64) -> Option<String> {
+        let pool = self.playlist_pool();
+        if pool.is_empty() {
+            return None;
+        }
+        if pool.len() == 1 {
+            return Some(pool[0].clone());
+        }
+        let current = self.active_wallpaper_id.as_deref();
+        if self.playlist.shuffle {
+            let candidates: Vec<&String> = pool
+                .iter()
+                .filter(|id| Some(id.as_str()) != current)
+                .collect();
+            let idx = (seed as usize) % candidates.len();
+            return Some(candidates[idx].clone());
+        }
+        if let Some(cur) = current {
+            if let Some(pos) = pool.iter().position(|id| id == cur) {
+                return Some(pool[(pos + 1) % pool.len()].clone());
+            }
+        }
+        Some(pool[0].clone())
+    }
+
+    pub fn day_night_target_id(&self, local_hour: u8) -> Option<String> {
+        if !self.playlist.day_night_enabled {
+            return None;
+        }
+        let day_h = self.playlist.day_start_hour % 24;
+        let night_h = self.playlist.night_start_hour % 24;
+        let h = local_hour % 24;
+        let is_day = if day_h == night_h {
+            true
+        } else if day_h < night_h {
+            h >= day_h && h < night_h
+        } else {
+            h >= day_h || h < night_h
+        };
+        let target = if is_day {
+            self.playlist.day_wallpaper_id.as_deref()
+        } else {
+            self.playlist.night_wallpaper_id.as_deref()
+        }?;
+        self.find_wallpaper(target)
+            .filter(|w| !Self::is_item_missing(w))
+            .map(|w| w.id.clone())
     }
 
     pub fn wallpaper_for_monitor(&self, monitor_id: &str) -> Option<&WallpaperItem> {
@@ -563,6 +1160,136 @@ mod tests {
         assert!(cfg.wallpapers.is_empty());
         assert!(cfg.active_wallpaper_id.is_none());
         assert!(cfg.per_monitor.is_empty());
+    }
+
+    #[test]
+    fn shader_uri_protection_and_params_clamping() {
+        let p = shader_uri("aurora_silk");
+        assert_eq!(shader_id_from_path(&p).as_deref(), Some("aurora_silk"));
+        assert!(is_shader_path(&p));
+        assert!(is_builtin_protected_path(&p));
+
+        let mut cfg = AppConfig::default();
+        cfg.wallpapers.push(WallpaperItem {
+            id: "shader_aurora_silk".into(),
+            name: "Aurora Silk".into(),
+            path: p,
+            kind: WallpaperKind::Shader,
+            thumb_path: None,
+            added_at: 0,
+        });
+        assert!(!cfg.remove_wallpaper("shader_aurora_silk"));
+        assert!(!AppConfig::is_item_missing(&cfg.wallpapers[0]));
+
+        let clamped = ShaderParams {
+            speed: 99.0,
+            intensity: -2.0,
+            hue_shift: f32::NAN,
+            sync_accent: true,
+        }
+        .clamped();
+        assert_eq!(clamped.speed, 2.5);
+        assert_eq!(clamped.intensity, 0.4);
+        assert_eq!(clamped.hue_shift, 0.0);
+        assert!(clamped.sync_accent);
+
+        let clock = ClockConfig {
+            enabled: true,
+            style: ClockStyle::Matrix,
+            use_24h: false,
+            show_seconds: true,
+            leading_zero: false,
+            blink_colon: false,
+            colon_mode: ColonMode::Tick,
+            smooth_sweep: false,
+            backing_plate: true,
+            size: 9.0,
+            pos_x: -1.0,
+            pos_y: 2.5,
+            opacity: f32::NAN,
+            glow: 4.0,
+            thickness: 9.0,
+            spacing: 0.1,
+            slant: 5.0,
+            ghost: 2.0,
+            color: ClockColorMode::Accent,
+            font_family: "  Consolas \n ".to_string(),
+            font_weight: 340,
+        }
+        .clamped();
+        assert_eq!(clock.size, 2.4);
+        assert_eq!(clock.pos_x, 0.05);
+        assert_eq!(clock.pos_y, 0.95);
+        assert_eq!(clock.opacity, 0.92);
+        assert_eq!(clock.glow, 1.0);
+        assert_eq!(clock.thickness, 1.6);
+        assert_eq!(clock.spacing, 0.7);
+        assert_eq!(clock.slant, 0.32);
+        assert_eq!(clock.ghost, 0.35);
+        assert_eq!(clock.font_family, "Consolas");
+        assert_eq!(clock.font_weight, 300);
+    }
+
+    #[test]
+    fn scenes_save_apply_delete_roundtrip() {
+        let mut cfg = AppConfig::default();
+        let w1 = cfg
+            .add_wallpaper(PathBuf::from("C:/nonexistent/day.png"), None)
+            .unwrap();
+        cfg.active_wallpaper_id = Some(w1.id.clone());
+        cfg.settings.theme = ThemeMode::Light;
+        cfg.settings.accent = AccentMode::Rose;
+        cfg.settings.eco_mode = true;
+        let scene = cfg.save_scene("Focus");
+
+        cfg.settings.theme = ThemeMode::Dark;
+        cfg.settings.accent = AccentMode::Teal;
+        cfg.settings.eco_mode = false;
+        cfg.active_wallpaper_id = None;
+
+        assert!(cfg.apply_scene(&scene.id));
+        assert_eq!(cfg.settings.theme, ThemeMode::Light);
+        assert_eq!(cfg.settings.accent, AccentMode::Rose);
+        assert!(cfg.settings.eco_mode);
+        assert_eq!(cfg.active_wallpaper_id.as_deref(), Some(w1.id.as_str()));
+
+        assert!(cfg.delete_scene(&scene.id));
+        assert!(cfg.scenes.is_empty());
+        assert!(cfg.active_scene_id.is_none());
+    }
+
+    #[test]
+    fn playlist_next_and_day_night_rotation() {
+        let mut cfg = AppConfig::default();
+        cfg.wallpapers.push(WallpaperItem {
+            id: "shader_a".into(),
+            name: "A".into(),
+            path: shader_uri("aurora_silk"),
+            kind: WallpaperKind::Shader,
+            thumb_path: None,
+            added_at: 0,
+        });
+        cfg.wallpapers.push(WallpaperItem {
+            id: "shader_b".into(),
+            name: "B".into(),
+            path: shader_uri("zen_ripples"),
+            kind: WallpaperKind::Shader,
+            thumb_path: None,
+            added_at: 0,
+        });
+        cfg.active_wallpaper_id = Some("shader_a".into());
+        assert_eq!(cfg.next_wallpaper_id(0).as_deref(), Some("shader_b"));
+        cfg.active_wallpaper_id = Some("shader_b".into());
+        assert_eq!(cfg.next_wallpaper_id(0).as_deref(), Some("shader_a"));
+
+        cfg.playlist.day_night_enabled = true;
+        cfg.playlist.day_start_hour = 7;
+        cfg.playlist.night_start_hour = 19;
+        cfg.playlist.day_wallpaper_id = Some("shader_a".into());
+        cfg.playlist.night_wallpaper_id = Some("shader_b".into());
+        assert_eq!(cfg.day_night_target_id(12).as_deref(), Some("shader_a"));
+        assert_eq!(cfg.day_night_target_id(22).as_deref(), Some("shader_b"));
+        assert_eq!(cfg.day_night_target_id(3).as_deref(), Some("shader_b"));
     }
 
     #[test]
@@ -817,6 +1544,50 @@ mod tests {
         // Simulate drive reconnection: source file reappears without losing config entry
         fs::write(&drive_file, b"mp4").unwrap();
         assert!(!AppConfig::is_item_missing(&reloaded.wallpapers[0]));
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn load_strips_utf8_bom_and_defaults_new_settings_cleanly() {
+        let cfg_path = temp_config_path("bom_test");
+        let dir = cfg_path.parent().unwrap();
+        fs::create_dir_all(dir).unwrap();
+
+        let bom_json = "\u{feff}{\"schema_version\":3,\"wallpapers\":[],\"settings\":{\"theme\":\"light\",\"volume\":0.5}}";
+        fs::write(&cfg_path, bom_json).unwrap();
+
+        let (cfg, report) = AppConfig::load_from_path(&cfg_path);
+        assert!(report.load_warning.is_none());
+        assert_eq!(cfg.settings.theme, ThemeMode::Light);
+        assert_eq!(cfg.settings.accent, AccentMode::Teal);
+        assert!(cfg.settings.show_cosmic);
+        assert!(!cfg.settings.onboarding_completed);
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn builtin_vault_wallpapers_cannot_be_relocated() {
+        let cfg_path = temp_config_path("vault_reloc_lock");
+        let dir = cfg_path.parent().unwrap();
+        fs::create_dir_all(dir).unwrap();
+        let replacement = dir.join("other.mp4");
+        fs::write(&replacement, b"mp4").unwrap();
+
+        let mut cfg = AppConfig::default();
+        cfg.wallpapers.push(WallpaperItem {
+            id: "cosmic_01_test".to_string(),
+            name: "Test Cosmic".to_string(),
+            path: crate::vault::vault_uri("01_test"),
+            kind: WallpaperKind::Video,
+            thumb_path: None,
+            added_at: 0,
+        });
+        let err = cfg
+            .relocate_wallpaper("cosmic_01_test", replacement)
+            .unwrap_err();
+        assert!(err.contains("protected"));
 
         let _ = fs::remove_dir_all(dir);
     }

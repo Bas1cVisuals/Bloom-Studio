@@ -1,6 +1,8 @@
 use crate::platform::windows_backend::to_wide;
 use crate::platform::{PlatformEvent, TrayStateSnapshot};
 use anyhow::Result;
+use std::cell::Cell;
+use std::time::{Duration, Instant};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -11,17 +13,23 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::RemoteDesktop::{
     WTSRegisterSessionNotification, WTSUnRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
 };
+use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
+};
 use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
     NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
-    DestroyMenu, DestroyWindow, GetCursorPos, GetWindowLongPtrW, KillTimer, PostMessageW,
-    RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
-    TrackPopupMenu, GWLP_USERDATA, HICON, ICONINFO, MF_CHECKED, MF_SEPARATOR, MF_STRING,
-    MF_UNCHECKED, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD, WM_APP, WM_COMMAND, WM_DESTROY,
-    WM_DISPLAYCHANGE, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_POWERBROADCAST, WM_RBUTTONUP, WM_TIMER,
+    DestroyMenu, DestroyWindow, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, KillTimer,
+    PostMessageW, RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer,
+    SetWindowLongPtrW, TrackPopupMenu, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND,
+    GWLP_USERDATA, HICON, ICONINFO, MF_CHECKED, MF_POPUP, MF_SEPARATOR, MF_STRING, MF_UNCHECKED,
+    OBJID_WINDOW, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_COMMAND, WM_DESTROY, WM_DISPLAYCHANGE, WM_HOTKEY,
+    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_POWERBROADCAST, WM_RBUTTONUP, WM_TIMER,
     WM_WTSSESSION_CHANGE, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
 };
 
@@ -29,18 +37,34 @@ pub const WM_TRAYICON: u32 = WM_APP + 10;
 const TIMER_FRAME_ID: usize = 1;
 const TIMER_WATCHER_ID: usize = 2;
 const TIMER_VOLUME_SAVE_ID: usize = 3;
+const TIMER_PLAYLIST_ID: usize = 4;
 
 const CMD_OPEN: usize = 1001;
 const CMD_TOGGLE_PAUSE: usize = 1002;
 const CMD_TOGGLE_MUTE: usize = 1003;
 const CMD_TOGGLE_STARTUP: usize = 1004;
 const CMD_QUIT: usize = 1005;
+const CMD_NEXT_WALLPAPER: usize = 1006;
+const CMD_TOGGLE_ECO: usize = 1007;
+const CMD_TOGGLE_PLAYLIST: usize = 1008;
+const CMD_SCENE_BASE: usize = 2000;
+const CMD_SCENE_MAX: usize = 2016;
+
+const HK_PAUSE: i32 = 1;
+const HK_NEXT: i32 = 2;
+const HK_MUTE: i32 = 3;
+const HK_ECO: i32 = 4;
 
 const WTS_SESSION_LOCK_CODE: usize = 0x7;
 const WTS_SESSION_UNLOCK_CODE: usize = 0x8;
 const PBT_APMSUSPEND_CODE: usize = 0x0004;
 const PBT_APMRESUMESUSPEND_CODE: usize = 0x0007;
 const PBT_APMRESUMEAUTOMATIC_CODE: usize = 0x0012;
+
+thread_local! {
+    static HOOK_TRAY_HWND: Cell<isize> = const { Cell::new(0) };
+    static LAST_HOOK_EMIT: Cell<Option<Instant>> = const { Cell::new(None) };
+}
 
 struct TrayContext {
     callback: Box<dyn Fn(PlatformEvent)>,
@@ -52,7 +76,53 @@ struct TrayContext {
 pub struct TrayHost {
     pub hwnd: HWND,
     hicon: HICON,
+    hook_fg: HWINEVENTHOOK,
+    hook_loc: HWINEVENTHOOK,
+    hotkeys_enabled: bool,
 }
+
+unsafe extern "system" fn win_event_proc(
+    _hook: HWINEVENTHOOK,
+    event: u32,
+    hwnd: HWND,
+    id_object: i32,
+    id_child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    if event == EVENT_OBJECT_LOCATIONCHANGE {
+        if id_object != OBJID_WINDOW.0 || id_child != 0 {
+            return;
+        }
+        let fg = GetForegroundWindow();
+        if fg.0.is_null() || fg != hwnd {
+            return;
+        }
+        // Coalesce drag/resize storms into ~12 Hz fullscreen rechecks.
+        let now = Instant::now();
+        let should_skip = LAST_HOOK_EMIT.with(|cell| {
+            let skip = cell
+                .get()
+                .is_some_and(|prev| now.duration_since(prev) < Duration::from_millis(80));
+            if !skip {
+                cell.set(Some(now));
+            }
+            skip
+        });
+        if should_skip {
+            return;
+        }
+    }
+
+    let raw_tray = HOOK_TRAY_HWND.with(Cell::get);
+    if raw_tray == 0 {
+        return;
+    }
+    let tray_hwnd = HWND(raw_tray as *mut _);
+    let _ = PostMessageW(tray_hwnd, WM_APP + 11, WPARAM(0), LPARAM(0));
+}
+
+const WM_FULLSCREEN_HOOK: u32 = WM_APP + 11;
 
 impl TrayHost {
     pub fn new(
@@ -103,7 +173,34 @@ impl TrayHost {
             let _ = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
             add_tray_icon(hwnd, hicon, "Bloom Live Wallpaper Studio");
 
-            Ok(Self { hwnd, hicon })
+            HOOK_TRAY_HWND.with(|c| c.set(hwnd.0 as isize));
+            let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
+            let hook_fg = SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                None,
+                Some(win_event_proc),
+                0,
+                0,
+                flags,
+            );
+            let hook_loc = SetWinEventHook(
+                EVENT_OBJECT_LOCATIONCHANGE,
+                EVENT_OBJECT_LOCATIONCHANGE,
+                None,
+                Some(win_event_proc),
+                0,
+                0,
+                flags,
+            );
+
+            Ok(Self {
+                hwnd,
+                hicon,
+                hook_fg,
+                hook_loc,
+                hotkeys_enabled: false,
+            })
         }
     }
 
@@ -120,7 +217,9 @@ impl TrayHost {
     pub fn set_watcher_timer(&self, active: bool) {
         unsafe {
             if active {
-                SetTimer(self.hwnd, TIMER_WATCHER_ID, 500, None);
+                // SetWinEventHook handles instant foreground/resize changes; this low-rate timer
+                // covers battery state and D3D notification transitions with negligible wakeups.
+                SetTimer(self.hwnd, TIMER_WATCHER_ID, 2000, None);
             } else {
                 let _ = KillTimer(self.hwnd, TIMER_WATCHER_ID);
             }
@@ -137,6 +236,36 @@ impl TrayHost {
         }
     }
 
+    pub fn set_playlist_timer(&self, active: bool) {
+        unsafe {
+            if active {
+                SetTimer(self.hwnd, TIMER_PLAYLIST_ID, 60_000, None);
+            } else {
+                let _ = KillTimer(self.hwnd, TIMER_PLAYLIST_ID);
+            }
+        }
+    }
+
+    pub fn set_global_hotkeys(&mut self, enabled: bool) {
+        if self.hotkeys_enabled == enabled {
+            return;
+        }
+        unsafe {
+            if enabled {
+                let mods = MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT;
+                let _ = RegisterHotKey(self.hwnd, HK_PAUSE, mods, b'P' as u32);
+                let _ = RegisterHotKey(self.hwnd, HK_NEXT, mods, b'N' as u32);
+                let _ = RegisterHotKey(self.hwnd, HK_MUTE, mods, b'M' as u32);
+                let _ = RegisterHotKey(self.hwnd, HK_ECO, mods, b'E' as u32);
+            } else {
+                for id in [HK_PAUSE, HK_NEXT, HK_MUTE, HK_ECO] {
+                    let _ = UnregisterHotKey(self.hwnd, id);
+                }
+            }
+        }
+        self.hotkeys_enabled = enabled;
+    }
+
     pub fn update_tooltip(&self, tip: &str) {
         unsafe {
             let mut nid = build_nid(self.hwnd, self.hicon, tip);
@@ -149,9 +278,18 @@ impl TrayHost {
 impl Drop for TrayHost {
     fn drop(&mut self) {
         unsafe {
+            self.set_global_hotkeys(false);
+            HOOK_TRAY_HWND.with(|c| c.set(0));
+            if !self.hook_fg.0.is_null() {
+                let _ = UnhookWinEvent(self.hook_fg);
+            }
+            if !self.hook_loc.0.is_null() {
+                let _ = UnhookWinEvent(self.hook_loc);
+            }
             let _ = KillTimer(self.hwnd, TIMER_FRAME_ID);
             let _ = KillTimer(self.hwnd, TIMER_WATCHER_ID);
             let _ = KillTimer(self.hwnd, TIMER_VOLUME_SAVE_ID);
+            let _ = KillTimer(self.hwnd, TIMER_PLAYLIST_ID);
             let _ = WTSUnRegisterSessionNotification(self.hwnd);
 
             let nid = NOTIFYICONDATAW {
@@ -213,6 +351,20 @@ unsafe extern "system" fn tray_wnd_proc(
         }
 
         match msg {
+            WM_FULLSCREEN_HOOK => {
+                (ctx.callback)(PlatformEvent::FullscreenChanged);
+                return LRESULT(0);
+            }
+            WM_HOTKEY => {
+                match wparam.0 as i32 {
+                    HK_PAUSE => (ctx.callback)(PlatformEvent::TogglePause),
+                    HK_NEXT => (ctx.callback)(PlatformEvent::NextWallpaper),
+                    HK_MUTE => (ctx.callback)(PlatformEvent::ToggleMute),
+                    HK_ECO => (ctx.callback)(PlatformEvent::ToggleEco),
+                    _ => {}
+                }
+                return LRESULT(0);
+            }
             WM_TIMER => {
                 if wparam.0 == TIMER_FRAME_ID {
                     (ctx.callback)(PlatformEvent::FrameTick);
@@ -221,6 +373,8 @@ unsafe extern "system" fn tray_wnd_proc(
                 } else if wparam.0 == TIMER_VOLUME_SAVE_ID {
                     let _ = KillTimer(hwnd, TIMER_VOLUME_SAVE_ID);
                     (ctx.callback)(PlatformEvent::VolumeSaveTick);
+                } else if wparam.0 == TIMER_PLAYLIST_ID {
+                    (ctx.callback)(PlatformEvent::PlaylistTick);
                 }
                 return LRESULT(0);
             }
@@ -261,8 +415,14 @@ unsafe extern "system" fn tray_wnd_proc(
                     CMD_OPEN => (ctx.callback)(PlatformEvent::OpenUi),
                     CMD_TOGGLE_PAUSE => (ctx.callback)(PlatformEvent::TogglePause),
                     CMD_TOGGLE_MUTE => (ctx.callback)(PlatformEvent::ToggleMute),
+                    CMD_NEXT_WALLPAPER => (ctx.callback)(PlatformEvent::NextWallpaper),
+                    CMD_TOGGLE_ECO => (ctx.callback)(PlatformEvent::ToggleEco),
+                    CMD_TOGGLE_PLAYLIST => (ctx.callback)(PlatformEvent::TogglePlaylist),
                     CMD_TOGGLE_STARTUP => (ctx.callback)(PlatformEvent::ToggleStartup),
                     CMD_QUIT => (ctx.callback)(PlatformEvent::Quit),
+                    CMD_SCENE_BASE..CMD_SCENE_MAX => {
+                        (ctx.callback)(PlatformEvent::ApplySceneIdx(id - CMD_SCENE_BASE));
+                    }
                     _ => {}
                 }
                 return LRESULT(0);
@@ -303,8 +463,52 @@ unsafe fn show_context_menu(hwnd: HWND, ctx: &TrayContext) {
         let mute_txt = to_wide("Mute Audio");
         let mute_flags = MF_STRING | if snap.muted { MF_CHECKED } else { MF_UNCHECKED };
         let _ = AppendMenuW(menu, mute_flags, CMD_TOGGLE_MUTE, PCWSTR(mute_txt.as_ptr()));
-        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
     }
+
+    let next_txt = to_wide("Next Wallpaper");
+    let _ = AppendMenuW(
+        menu,
+        MF_STRING,
+        CMD_NEXT_WALLPAPER,
+        PCWSTR(next_txt.as_ptr()),
+    );
+
+    let eco_txt = to_wide("Eco Mode (30 FPS)");
+    let eco_flags = MF_STRING | if snap.eco { MF_CHECKED } else { MF_UNCHECKED };
+    let _ = AppendMenuW(menu, eco_flags, CMD_TOGGLE_ECO, PCWSTR(eco_txt.as_ptr()));
+
+    let rot_txt = to_wide("Auto-Rotate Playlist");
+    let rot_flags = MF_STRING
+        | if snap.playlist_enabled {
+            MF_CHECKED
+        } else {
+            MF_UNCHECKED
+        };
+    let _ = AppendMenuW(
+        menu,
+        rot_flags,
+        CMD_TOGGLE_PLAYLIST,
+        PCWSTR(rot_txt.as_ptr()),
+    );
+
+    if !snap.scenes.is_empty() {
+        if let Ok(sub) = CreatePopupMenu() {
+            for (idx, sc) in snap.scenes.iter().take(CMD_SCENE_MAX - CMD_SCENE_BASE).enumerate() {
+                let s_txt = to_wide(&sc.name);
+                let flags = MF_STRING | if sc.active { MF_CHECKED } else { MF_UNCHECKED };
+                let _ = AppendMenuW(sub, flags, CMD_SCENE_BASE + idx, PCWSTR(s_txt.as_ptr()));
+            }
+            let scenes_lbl = to_wide("Scenes");
+            let _ = AppendMenuW(
+                menu,
+                MF_POPUP,
+                sub.0 as usize,
+                PCWSTR(scenes_lbl.as_ptr()),
+            );
+        }
+    }
+
+    let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
 
     let startup_txt = to_wide("Launch on Windows Startup");
     let startup_flags = MF_STRING

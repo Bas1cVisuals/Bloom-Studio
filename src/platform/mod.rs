@@ -1,6 +1,12 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+#[derive(Debug, Clone, Default)]
+pub struct FullscreenState {
+    pub global_busy: bool,
+    pub monitor_ids: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct MonitorInfo {
     pub id: String,
@@ -38,10 +44,16 @@ pub enum PlatformEvent {
     OpenUi,
     TogglePause,
     ToggleMute,
+    ToggleEco,
+    TogglePlaylist,
+    NextWallpaper,
+    ApplySceneIdx(usize),
     ToggleStartup,
     Quit,
     FrameTick,
     WatcherTick,
+    FullscreenChanged,
+    PlaylistTick,
     SessionLocked(bool),
     PowerSuspend,
     PowerResume,
@@ -51,11 +63,21 @@ pub enum PlatformEvent {
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[derive(Debug, Clone)]
+pub struct TraySceneItem {
+    pub name: String,
+    pub active: bool,
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub struct TrayStateSnapshot {
     pub paused: bool,
     pub muted: bool,
+    pub eco: bool,
+    pub playlist_enabled: bool,
     pub startup: bool,
     pub has_live: bool,
+    pub scenes: Vec<TraySceneItem>,
 }
 
 #[cfg(target_os = "windows")]

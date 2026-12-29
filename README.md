@@ -25,12 +25,12 @@
 
 <p align="center">
   <strong>A native desktop wallpaper engine that gets out of your way.</strong><br/>
-  <strong>1.94 MB Rust engine</strong> for Windows, Linux, and macOS — with a hardware-accelerated multi-monitor pipeline and an <strong>on-demand WebView2 UI</strong> that unloads when you close it to the tray.
+  <strong>~2.18 MB Rust engine</strong> for Windows, Linux, and macOS — with a hardware-accelerated multi-monitor pipeline, 12 native D3D11 HLSL shaders + Clock Studio, and an <strong>on-demand WebView2 UI</strong> that unloads when you close it to the tray.
 </p>
 
 <p align="center">
   <a href="https://bloomstudio.bas1cvisuals.online/"><strong>Website</strong></a> ·
-  <a href="#coming-soon-bloom-studio-v30"><strong>v3.0 Preview</strong></a> ·
+  <a href="#whats-new-in-bloom-studio-v30"><strong>v3.0</strong></a> ·
   <a href="#download--install"><strong>Download</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#how-it-works"><strong>Architecture</strong></a> ·
@@ -41,9 +41,9 @@
 
 ---
 
-## Coming Soon: Bloom Studio v3.0
+## What's New in Bloom Studio v3.0
 
-> **Status:** Running locally on my machine right now and almost ready — I'm doing one more round of real-world polish before tagging `v3.0.0` and pushing the installers + auto-update. Until then, **`v2.2.2`** remains the live downloadable build below.
+> **Status:** Live now! `v3.0.0` ships the full Zero-Stroke UI overhaul, 12 native D3D11 HLSL shaders, **Clock Studio** (4 pure-math SDF faces + lightweight system font atlas), Scenes & Playlist Rotation, Per-Monitor Fullscreen Pause, and global hotkeys.
 
 I'm going to be blunt about why there's a big `v3.0` overhaul in the first place: **`v2.2.x` worked, but living with it every day surfaced a bunch of genuinely annoying flaws.** Instead of stacking patches on top of a clunky UI, I tore the interface and parts of the state layer down and rebuilt them properly.
 
@@ -63,7 +63,7 @@ I'm going to be blunt about why there's a big `v3.0` overhaul in the first place
 
 ### What Didn't Change
 
-Still a **`1.94 MB` pure Rust binary** (no Electron, no bundled browser, ~`19.4 MB` idle when open without video), still uses the OS WebView2 only while the Studio window is open, still destroys it on close, and still keeps all 8 Cosmic packs encrypted in-memory with zero raw `.mp4` files written to disk.
+Still a **`~2.18 MB` pure Rust binary** (no Electron, no bundled browser), still uses the OS WebView2 only while the Studio window is open, still destroys it on close, and still keeps all 8 Cosmic packs encrypted in-memory with zero raw `.mp4` files written to disk.
 
 ### Current `v3.0` Build Screenshots
 
@@ -88,7 +88,7 @@ Still a **`1.94 MB` pure Rust binary** (no Electron, no bundled browser, ~`19.4 
 | :---: | :---: |
 | <img src=".github/assets/v3-preview/07-settings-dark.jpg" alt="Bloom Studio v3.0 — Settings Sheet Dark" width="100%" /><br/><sub>**Settings · Dark + Teal** — Thin floating scrollbar (no Windows arrows), recessed pill swatch tray, and harmonized toggles.</sub> | <img src=".github/assets/v3-preview/08-settings-light.jpg" alt="Bloom Studio v3.0 — Settings Sheet Light" width="100%" /><br/><sub>**Settings · Light + Rose** — Clean tonal sheet over softly dimmed backdrop with **Replay Setup** and **Trim RAM**.</sub> |
 
-> **When does `v3.0.0` go live?** Soon — I'm testing it daily, tightening a few final polish items, and then I'll tag the release, ship Windows/Linux/macOS builds, and update the website. If there's anything you want tweaked or fixed before `v3.0.0` locks, drop a note in [Discussions](https://github.com/Bas1cVisuals/Bloom-Studio/discussions)!
+> **Feedback:** Found a bug or want another shader/clock face? Drop a note in [Discussions](https://github.com/Bas1cVisuals/Bloom-Studio/discussions)!
 
 ---
 

@@ -1,13 +1,17 @@
 pub mod player;
+pub mod shader;
 pub mod thumb;
 pub mod tray;
 
 pub use player::{init_media_foundation, shutdown_media_foundation, VideoWallpaperPlayer};
+pub use shader::{
+    ensure_shader_thumbnail, enumerate_system_fonts, ShaderWallpaperPlayer, BUILTIN_SHADERS,
+};
 pub use thumb::generate_thumbnail;
 pub use tray::{generate_icon_rgba, TrayHost};
 
 use crate::config::FitMode;
-use crate::platform::MonitorInfo;
+use crate::platform::{FullscreenState, MonitorInfo};
 use anyhow::Result;
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
@@ -23,7 +27,7 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, MapWindowPoints, MonitorFromWindow, HDC, HMONITOR,
-    MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
+    MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
@@ -37,6 +41,7 @@ use windows::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
     HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_SZ,
 };
+use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, GetCurrentProcessId};
 use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -452,29 +457,34 @@ pub fn is_on_battery() -> bool {
     }
 }
 
-pub fn is_fullscreen_app_active() -> bool {
+pub fn local_hour() -> u8 {
+    unsafe { GetLocalTime().wHour as u8 }
+}
+
+pub fn fullscreen_state() -> FullscreenState {
+    let mut state = FullscreenState::default();
     unsafe {
+        let mut q_global = false;
         if let Ok(qstate) = SHQueryUserNotificationState() {
-            if qstate == QUNS_RUNNING_D3D_FULL_SCREEN
-                || qstate == QUNS_PRESENTATION_MODE
-                || qstate == QUNS_BUSY
-            {
-                return true;
+            if qstate == QUNS_PRESENTATION_MODE {
+                state.global_busy = true;
+                return state;
+            }
+            if qstate == QUNS_RUNNING_D3D_FULL_SCREEN || qstate == QUNS_BUSY {
+                q_global = true;
             }
         }
 
         let fg: HWND = GetForegroundWindow();
-        if fg.0.is_null() {
-            return false;
-        }
-        if !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() {
-            return false;
+        if fg.0.is_null() || !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() {
+            state.global_busy = q_global;
+            return state;
         }
 
         let mut fg_pid: u32 = 0;
         GetWindowThreadProcessId(fg, Some(&mut fg_pid));
         if fg_pid == GetCurrentProcessId() {
-            return false;
+            return state;
         }
 
         let mut cloaked: u32 = 0;
@@ -487,7 +497,7 @@ pub fn is_fullscreen_app_active() -> bool {
         .is_ok()
             && cloaked != 0
         {
-            return false;
+            return state;
         }
 
         let mut cls_buf = [0u16; 128];
@@ -501,7 +511,7 @@ pub fn is_fullscreen_app_active() -> bool {
                 | "Shell_SecondaryTrayWnd"
                 | "NotifyIconOverflowWindow"
         ) {
-            return false;
+            return state;
         }
 
         let mut win_rect = RECT::default();
@@ -513,26 +523,41 @@ pub fn is_fullscreen_app_active() -> bool {
         )
         .is_ok()
             || GetWindowRect(fg, &mut win_rect).is_ok();
-
         if !got_rect {
-            return false;
+            state.global_busy = q_global;
+            return state;
         }
 
         let hmon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-        let mut mi = MONITORINFO {
-            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        if !GetMonitorInfoW(hmon, &mut mi).as_bool() {
-            return false;
+        let mut mi = MONITORINFOEXW::default();
+        mi.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        if !GetMonitorInfoW(hmon, &mut mi.monitorInfo as *mut _ as *mut _).as_bool() {
+            state.global_busy = q_global;
+            return state;
         }
 
-        let mr = mi.rcMonitor;
-        win_rect.left <= mr.left + 2
+        let mr = mi.monitorInfo.rcMonitor;
+        let covers = win_rect.left <= mr.left + 2
             && win_rect.top <= mr.top + 2
             && win_rect.right >= mr.right - 2
-            && win_rect.bottom >= mr.bottom - 2
+            && win_rect.bottom >= mr.bottom - 2;
+        if covers || q_global {
+            let dlen = mi
+                .szDevice
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(mi.szDevice.len());
+            let dev_id = String::from_utf16_lossy(&mi.szDevice[..dlen]);
+            state.monitor_ids.push(dev_id);
+        }
+        state
     }
+}
+
+#[allow(dead_code)]
+pub fn is_fullscreen_app_active() -> bool {
+    let fs = fullscreen_state();
+    fs.global_busy || !fs.monitor_ids.is_empty()
 }
 
 pub fn is_startup_enabled() -> bool {
@@ -552,7 +577,7 @@ pub fn is_startup_enabled() -> bool {
             return false;
         }
         let mut size: u32 = 0;
-        let exists = RegQueryValueExW(
+        let ok = RegQueryValueExW(
             hkey,
             PCWSTR(name.as_ptr()),
             None,
@@ -561,8 +586,33 @@ pub fn is_startup_enabled() -> bool {
             Some(&mut size),
         )
         .is_ok();
+        if !ok || size < 4 {
+            let _ = RegCloseKey(hkey);
+            return false;
+        }
+        let mut buf = vec![0u16; (size as usize).div_ceil(2)];
+        let read_ok = RegQueryValueExW(
+            hkey,
+            PCWSTR(name.as_ptr()),
+            None,
+            None,
+            Some(buf.as_mut_ptr() as *mut u8),
+            Some(&mut size),
+        )
+        .is_ok();
         let _ = RegCloseKey(hkey);
-        exists
+        if !read_ok {
+            return false;
+        }
+        let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        let cmd = String::from_utf16_lossy(&buf[..len]);
+        let trimmed = cmd.trim();
+        let exe_part = if let Some(rest) = trimmed.strip_prefix('"') {
+            rest.split('"').next().unwrap_or("")
+        } else {
+            trimmed.split_whitespace().next().unwrap_or("")
+        };
+        !exe_part.is_empty() && Path::new(exe_part).is_file()
     }
 }
 

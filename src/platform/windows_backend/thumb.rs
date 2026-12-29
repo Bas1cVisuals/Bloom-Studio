@@ -34,6 +34,10 @@ pub fn generate_thumbnail(source_path: &Path, kind: WallpaperKind) -> Option<Pat
         WallpaperKind::Video => generate_video_thumb_mf(source_path, &out_path, &MFVideoFormat_RGB32)
             .or_else(|_| generate_video_thumb_mf(source_path, &out_path, &MFVideoFormat_NV12))
             .or_else(|_| generate_ffmpeg_thumb(source_path, &out_path, true)),
+        WallpaperKind::Shader => {
+            return crate::config::shader_id_from_path(source_path)
+                .and_then(|id| crate::platform::windows_backend::ensure_shader_thumbnail(&id));
+        }
     };
 
     if res.is_ok() && out_path.exists() {

@@ -29,6 +29,17 @@ pub enum AppEvent {
     Quit,
     FrameTick,
     WatcherTick,
+    FullscreenChanged,
+    PlaylistTick,
+    NextWallpaper,
+    ToggleEco,
+    TogglePlaylist,
+    ApplySceneIdx(usize),
+    SaveScene(String),
+    ApplyScene(String),
+    DeleteScene(String),
+    UpdatePlaylist(crate::config::PlaylistConfig),
+    UpdateShaderParams(crate::config::ShaderParams),
     SessionLocked(bool),
     PowerSuspend,
     PowerResume,
@@ -83,6 +94,7 @@ pub enum AppEvent {
     SetUpdateFrequency(UpdateFrequency),
     DownloadCosmicPack(crate::vault::CosmicTier),
     CancelCosmicDownload,
+    OptimizeMemory,
     CosmicDownloadProgress {
         tier: crate::vault::CosmicTier,
         received_bytes: u64,
@@ -95,18 +107,25 @@ pub enum AppEvent {
     },
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct SettingsPatch {
     pub fit_mode: Option<FitMode>,
     pub theme: Option<ThemeMode>,
+    pub accent: Option<crate::config::AccentMode>,
     pub muted: Option<bool>,
     pub volume: Option<f32>,
     pub pause_on_fullscreen: Option<bool>,
+    pub per_monitor_fullscreen: Option<bool>,
     pub pause_on_battery: Option<bool>,
     pub eco_mode: Option<bool>,
     pub launch_on_startup: Option<bool>,
     pub start_minimized: Option<bool>,
     pub apply_to_all: Option<bool>,
+    pub show_cosmic: Option<bool>,
+    pub onboarding_completed: Option<bool>,
+    pub global_hotkeys: Option<bool>,
+    pub shader_params: Option<crate::config::ShaderParams>,
+    pub clock: Option<crate::config::ClockConfig>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -128,6 +147,22 @@ enum UiCommand {
     },
     TogglePause,
     StopLive,
+    NextWallpaper,
+    SaveScene {
+        name: String,
+    },
+    ApplyScene {
+        id: String,
+    },
+    DeleteScene {
+        id: String,
+    },
+    UpdatePlaylist {
+        playlist: crate::config::PlaylistConfig,
+    },
+    UpdateShaderParams {
+        params: crate::config::ShaderParams,
+    },
     UpdateSettings {
         #[serde(flatten)]
         patch: SettingsPatch,
@@ -144,6 +179,7 @@ enum UiCommand {
         tier: crate::vault::CosmicTier,
     },
     CancelCosmicDownload,
+    OptimizeMemory,
 }
 
 #[derive(Serialize)]
@@ -154,6 +190,7 @@ struct UiWallpaperItem {
     thumb_name: Option<String>,
     missing: bool,
     builtin: bool,
+    shader: bool,
 }
 
 #[derive(Serialize)]
@@ -166,17 +203,25 @@ pub struct UiStatePayload {
     monitors: Vec<MonitorInfo>,
     settings: Settings,
     pause_reason: PauseReason,
+    paused_monitors: Vec<String>,
     has_live: bool,
     last_error: Option<String>,
     updater: UiUpdateInfo,
     cosmic: crate::vault::UiCosmicInfo,
+    scenes: Vec<crate::config::SceneProfile>,
+    active_scene_id: Option<String>,
+    playlist: crate::config::PlaylistConfig,
+    global_hotkeys_supported: bool,
+    system_fonts: Vec<String>,
 }
 
 impl UiStatePayload {
+    #[allow(clippy::too_many_arguments)]
     pub fn build(
         config: &AppConfig,
         monitors: &[MonitorInfo],
         pause_reason: PauseReason,
+        paused_monitors: Vec<String>,
         has_live: bool,
         last_error: Option<String>,
         updater: UiUpdateInfo,
@@ -186,8 +231,10 @@ impl UiStatePayload {
             .wallpapers
             .iter()
             .map(|w| {
-                let builtin = crate::vault::is_vault_path(&w.path);
-                let thumb_name = if builtin {
+                let vault = crate::vault::is_vault_path(&w.path);
+                let shader = crate::config::is_shader_path(&w.path);
+                let builtin = vault || shader;
+                let thumb_name = if vault {
                     crate::vault::vault_id_from_path(&w.path).map(|id| format!("{id}.jpg"))
                 } else {
                     w.thumb_path
@@ -203,6 +250,7 @@ impl UiStatePayload {
                     thumb_name,
                     missing: AppConfig::is_item_missing(w),
                     builtin,
+                    shader,
                 }
             })
             .collect();
@@ -216,10 +264,16 @@ impl UiStatePayload {
             monitors: monitors.to_vec(),
             settings: config.settings.clone(),
             pause_reason,
+            paused_monitors,
             has_live,
             last_error,
             updater,
             cosmic,
+            scenes: config.scenes.clone(),
+            active_scene_id: config.active_scene_id.clone(),
+            playlist: config.playlist.clone(),
+            global_hotkeys_supported: cfg!(target_os = "windows"),
+            system_fonts: crate::platform::enumerate_system_fonts(),
         }
     }
 }
@@ -254,9 +308,9 @@ impl UiWindow {
         let drag_proxy = proxy.clone();
 
         let bg = if dark_theme {
-            (10, 10, 11, 255)
+            (9, 9, 11, 255)
         } else {
-            (246, 246, 247, 255)
+            (250, 250, 250, 255)
         };
 
         let app_url = if cfg!(any(target_os = "windows", target_os = "android")) {
@@ -308,6 +362,24 @@ impl UiWindow {
                         UiCommand::StopLive => {
                             let _ = ipc_proxy.send_event(AppEvent::StopLive);
                         }
+                        UiCommand::NextWallpaper => {
+                            let _ = ipc_proxy.send_event(AppEvent::NextWallpaper);
+                        }
+                        UiCommand::SaveScene { name } => {
+                            let _ = ipc_proxy.send_event(AppEvent::SaveScene(name));
+                        }
+                        UiCommand::ApplyScene { id } => {
+                            let _ = ipc_proxy.send_event(AppEvent::ApplyScene(id));
+                        }
+                        UiCommand::DeleteScene { id } => {
+                            let _ = ipc_proxy.send_event(AppEvent::DeleteScene(id));
+                        }
+                        UiCommand::UpdatePlaylist { playlist } => {
+                            let _ = ipc_proxy.send_event(AppEvent::UpdatePlaylist(playlist));
+                        }
+                        UiCommand::UpdateShaderParams { params } => {
+                            let _ = ipc_proxy.send_event(AppEvent::UpdateShaderParams(params));
+                        }
                         UiCommand::UpdateSettings { patch } => {
                             let _ = ipc_proxy.send_event(AppEvent::UpdateSettings(patch));
                         }
@@ -334,6 +406,9 @@ impl UiWindow {
                         }
                         UiCommand::CancelCosmicDownload => {
                             let _ = ipc_proxy.send_event(AppEvent::CancelCosmicDownload);
+                        }
+                        UiCommand::OptimizeMemory => {
+                            let _ = ipc_proxy.send_event(AppEvent::OptimizeMemory);
                         }
                     }
                 }
@@ -375,9 +450,13 @@ impl UiWindow {
 
     pub fn push_state(&self, payload: &UiStatePayload) {
         if let Ok(json) = serde_json::to_string(payload) {
+            // Escape JS line separators U+2028 / U+2029 so evaluate_script never throws SyntaxError.
+            let safe_json = json
+                .replace('\u{2028}', "\\u2028")
+                .replace('\u{2029}', "\\u2029");
             let script = format!(
                 "window.__AURAPAPER_SYNC__ && window.__AURAPAPER_SYNC__({});",
-                json
+                safe_json
             );
             let _ = self.webview.evaluate_script(&script);
         }
@@ -510,7 +589,7 @@ fn serve_asset(raw_path: &str) -> Response<Cow<'static, [u8]>> {
                 {
                     return Response::builder()
                         .header(CONTENT_TYPE, "image/jpeg")
-                        .header("Cache-Control", "no-store")
+                        .header("Cache-Control", "private, max-age=3600")
                         .header("X-Content-Type-Options", "nosniff")
                         .body(Cow::Owned(bytes))
                         .unwrap();
@@ -535,6 +614,7 @@ fn serve_asset(raw_path: &str) -> Response<Cow<'static, [u8]>> {
                     };
                     return Response::builder()
                         .header(CONTENT_TYPE, mime)
+                        .header("Cache-Control", "private, max-age=3600")
                         .header("X-Content-Type-Options", "nosniff")
                         .body(Cow::Owned(bytes))
                         .unwrap();
@@ -586,6 +666,7 @@ mod tests {
             &cfg,
             &[],
             PauseReason::None,
+            Vec::new(),
             false,
             None,
             updater,

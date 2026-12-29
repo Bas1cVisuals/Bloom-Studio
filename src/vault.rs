@@ -8,7 +8,8 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::UNIX_EPOCH;
 use tao::event_loop::EventLoopProxy;
 
 pub const VAULT_MAGIC: &[u8; 8] = b"BLMPAK01";
@@ -16,6 +17,52 @@ pub const VAULT_SCHEME: &str = "bloom-vault://";
 pub const DEFAULT_VAULT_FILENAME: &str = "cosmic.bpk";
 pub const COSMIC_RELEASE_TAG: &str = "cosmic-pack-v1";
 const COSMIC_TIER_MARKER: &str = "cosmic.tier";
+const MAX_VAULT_VIDEO_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_VAULT_THUMB_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_COSMIC_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
+
+#[derive(Clone)]
+struct CachedVault {
+    path: PathBuf,
+    len: u64,
+    modified_ns: u128,
+    vault: Vault,
+}
+
+fn vault_cache() -> &'static Mutex<Option<CachedVault>> {
+    static CACHE: OnceLock<Mutex<Option<CachedVault>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(None))
+}
+
+fn file_sig(path: &Path) -> Option<(u64, u128)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified_ns = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    Some((meta.len(), modified_ns))
+}
+
+pub fn invalidate_vault_cache() {
+    if let Ok(mut guard) = vault_cache().lock() {
+        *guard = None;
+    }
+}
+
+pub fn cleanup_partial_vault_downloads() {
+    let dir = AppConfig::data_dir();
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if (name.starts_with("cosmic") && name.ends_with(".part")) || name.ends_with(".json.tmp") {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CosmicTier {
@@ -254,6 +301,9 @@ fn download_cosmic_vault(
         .header("Content-Length")
         .and_then(|v| v.parse::<u64>().ok())
         .unwrap_or(0);
+    if total_bytes > MAX_COSMIC_DOWNLOAD_BYTES {
+        return Err("Cosmic Pack exceeds maximum allowed download size".to_string());
+    }
 
     let mut reader = resp.into_reader();
     let mut file = File::create(&part_path).map_err(|e| format!("Failed to create temp file: {e}"))?;
@@ -274,11 +324,21 @@ fn download_cosmic_vault(
         if n == 0 {
             break;
         }
+        received = received
+            .checked_add(n as u64)
+            .ok_or_else(|| {
+                let _ = std::fs::remove_file(&part_path);
+                "Download size overflow".to_string()
+            })?;
+        if received > MAX_COSMIC_DOWNLOAD_BYTES {
+            drop(file);
+            let _ = std::fs::remove_file(&part_path);
+            return Err("Cosmic Pack exceeded maximum allowed download size".to_string());
+        }
         file.write_all(&buf[..n]).map_err(|e| {
             let _ = std::fs::remove_file(&part_path);
             format!("Disk write error: {e}")
         })?;
-        received += n as u64;
         if received.saturating_sub(last_reported) >= 512 * 1024 || received == total_bytes {
             last_reported = received;
             let _ = proxy.send_event(AppEvent::CosmicDownloadProgress {
@@ -289,9 +349,15 @@ fn download_cosmic_vault(
         }
     }
     file.flush().map_err(|e| format!("Flush failed: {e}"))?;
+    let _ = file.sync_all();
     drop(file);
 
-    // Verify encrypted vault header & TOC before replacing existing cosmic.bpk
+    if total_bytes > 0 && received != total_bytes {
+        let _ = std::fs::remove_file(&part_path);
+        return Err("Downloaded Cosmic Pack was incomplete".to_string());
+    }
+
+    // Verify encrypted vault header & TOC before replacing existing pack
     Vault::open(&part_path).map_err(|e| {
         let _ = std::fs::remove_file(&part_path);
         format!("Downloaded Cosmic Pack failed verification: {e}")
@@ -305,6 +371,7 @@ fn download_cosmic_vault(
         format!("Failed to install Cosmic Pack: {e}")
     })?;
     write_installed_tier_marker(tier);
+    invalidate_vault_cache();
     Ok(())
 }
 
@@ -432,17 +499,43 @@ impl Vault {
     }
 
     pub fn open_default() -> Option<Self> {
-        for candidate in Self::default_candidate_paths() {
-            if candidate.is_file() {
-                if let Ok(v) = Self::open(&candidate) {
-                    return Some(v);
+        let candidates = Self::default_candidate_paths();
+        for candidate in candidates {
+            if !candidate.is_file() {
+                continue;
+            }
+            let Some((len, modified_ns)) = file_sig(&candidate) else {
+                continue;
+            };
+            if let Ok(guard) = vault_cache().lock() {
+                if let Some(cached) = guard.as_ref() {
+                    if cached.path == candidate
+                        && cached.len == len
+                        && cached.modified_ns == modified_ns
+                    {
+                        return Some(cached.vault.clone());
+                    }
                 }
+            }
+            if let Ok(vault) = Self::open(&candidate) {
+                if let Ok(mut guard) = vault_cache().lock() {
+                    *guard = Some(CachedVault {
+                        path: candidate,
+                        len,
+                        modified_ns,
+                        vault: vault.clone(),
+                    });
+                }
+                return Some(vault);
             }
         }
         None
     }
 
     pub fn open(path: &Path) -> Result<Self> {
+        let file_len = std::fs::metadata(path)
+            .with_context(|| format!("stat vault {}", path.display()))?
+            .len();
         let mut file = File::open(path).with_context(|| format!("open vault {}", path.display()))?;
         let mut magic = [0u8; 8];
         file.read_exact(&mut magic)?;
@@ -456,7 +549,7 @@ impl Vault {
         let mut len_buf = [0u8; 8];
         file.read_exact(&mut len_buf)?;
         let toc_len = u64::from_le_bytes(len_buf);
-        if toc_len == 0 || toc_len > 2 * 1024 * 1024 {
+        if toc_len == 0 || toc_len > 2 * 1024 * 1024 || toc_len.saturating_add(32) > file_len {
             bail!("Invalid vault TOC length");
         }
 
@@ -467,6 +560,24 @@ impl Vault {
         let toc: VaultToc = serde_json::from_slice(&toc_bytes).context("parse vault TOC")?;
         if toc.version != 1 {
             bail!("Unsupported vault version: {}", toc.version);
+        }
+
+        // Strict bounds validation against file length prevents OOM/panic on tampered packs.
+        for e in &toc.entries {
+            let v_end = e
+                .video_offset
+                .checked_add(e.video_len)
+                .context("vault video offset overflow")?;
+            let t_end = e
+                .thumb_offset
+                .checked_add(e.thumb_len)
+                .context("vault thumb offset overflow")?;
+            if v_end > file_len || t_end > file_len {
+                bail!("vault entry '{}' out of bounds", e.id);
+            }
+            if e.video_len > MAX_VAULT_VIDEO_BYTES || e.thumb_len > MAX_VAULT_THUMB_BYTES {
+                bail!("vault entry '{}' exceeds safety size limit", e.id);
+            }
         }
 
         Ok(Self {
@@ -489,6 +600,9 @@ impl Vault {
         let entry = self
             .entry(id)
             .with_context(|| format!("vault entry not found: {id}"))?;
+        if entry.video_len == 0 || entry.video_len > MAX_VAULT_VIDEO_BYTES {
+            bail!("invalid vault video size");
+        }
         let mut file = File::open(&self.path)?;
         file.seek(SeekFrom::Start(entry.video_offset))?;
         let mut buf = vec![0u8; entry.video_len as usize];
@@ -499,7 +613,7 @@ impl Vault {
 
     pub fn read_thumb(&self, id: &str) -> Option<Vec<u8>> {
         let entry = self.entry(id)?;
-        if entry.thumb_len == 0 {
+        if entry.thumb_len == 0 || entry.thumb_len > MAX_VAULT_THUMB_BYTES {
             return None;
         }
         let mut file = File::open(&self.path).ok()?;

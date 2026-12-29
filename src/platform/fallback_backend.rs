@@ -82,6 +82,22 @@ pub fn is_on_battery() -> bool {
     false
 }
 
+pub fn enumerate_system_fonts() -> Vec<String> {
+    Vec::new()
+}
+
+pub fn local_hour() -> u8 {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    ((secs / 3600) % 24) as u8
+}
+
+pub fn fullscreen_state() -> crate::platform::FullscreenState {
+    crate::platform::FullscreenState::default()
+}
+
 pub fn is_fullscreen_app_active() -> bool {
     false
 }
@@ -124,6 +140,8 @@ impl TrayHost {
     pub fn set_frame_timer(&self, _active: bool, _interval_ms: u32) {}
     pub fn set_watcher_timer(&self, _active: bool) {}
     pub fn set_volume_save_timer(&self, _active: bool) {}
+    pub fn set_playlist_timer(&self, _active: bool) {}
+    pub fn set_global_hotkeys(&mut self, _enabled: bool) {}
     pub fn update_tooltip(&self, _tip: &str) {}
 }
 
