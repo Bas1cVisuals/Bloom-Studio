@@ -2,11 +2,14 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
+use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
-    eConsole, eRender, IAudioCaptureClient, IAudioClient, IMMDeviceEnumerator, MMDeviceEnumerator,
+    eConsole, eRender, AudioSessionStateActive, IAudioCaptureClient, IAudioClient,
+    IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator,
     AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK,
     WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
 };
+use windows::core::Interface;
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
     COINIT_MULTITHREADED,
@@ -316,9 +319,73 @@ unsafe fn capture_session(stop: &AtomicBool, bands: &SharedBands) -> windows::co
     Ok(())
 }
 
+/// Checks via `IAudioSessionManager2` + `IAudioMeterInformation` whether any other process
+/// (e.g. Spotify, browser video, game) is actively outputting audio on the default render device.
+pub fn is_other_app_playing_audio() -> bool {
+    let self_pid = std::process::id();
+    unsafe {
+        let Ok(enumerator) =
+            CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
+        else {
+            return false;
+        };
+        let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) else {
+            return false;
+        };
+        let Ok(mgr) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
+            return false;
+        };
+        let Ok(sessions) = mgr.GetSessionEnumerator() else {
+            return false;
+        };
+        let count = sessions.GetCount().unwrap_or(0);
+        for i in 0..count {
+            let Ok(ctrl) = sessions.GetSession(i) else {
+                continue;
+            };
+            if ctrl.GetState().ok() != Some(AudioSessionStateActive) {
+                continue;
+            }
+            if let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() {
+                let pid = ctrl2.GetProcessId().unwrap_or(0);
+                if pid == 0 || pid == self_pid {
+                    continue;
+                }
+            }
+            if let Ok(meter) = ctrl.cast::<IAudioMeterInformation>() {
+                if meter.GetPeakValue().unwrap_or(0.0) > 0.015 {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+/// Computes smoothed wallpaper gain multiplier for automatic media ducking.
+pub fn step_duck_gain(current: f32, other_playing: bool, dt_secs: f32) -> f32 {
+    let target = if other_playing { 0.18 } else { 1.0 };
+    let rate = if other_playing { 6.5 } else { 2.2 };
+    let k = (1.0 - (-dt_secs.clamp(0.0, 0.25) * rate).exp()).clamp(0.0, 1.0);
+    (current + (target - current) * k).clamp(0.18, 1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn duck_gain_fades_down_fast_and_recovers_smoothly() {
+        let mut g = 1.0f32;
+        for _ in 0..10 {
+            g = step_duck_gain(g, true, 0.1);
+        }
+        assert!(g < 0.25, "expected ducked gain near 0.18, got {g}");
+        for _ in 0..20 {
+            g = step_duck_gain(g, false, 0.1);
+        }
+        assert!(g > 0.95, "expected recovered gain near 1.0, got {g}");
+    }
 
     #[test]
     fn band_splitter_separates_low_and_high_sine_waves() {

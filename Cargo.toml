@@ -1,6 +1,6 @@
 [package]
 name = "boom-studio"
-version = "3.1.0"
+version = "3.1.1"
 edition = "2021"
 license = "MIT"
 description = "Bloom Live Wallpaper Studio — Ultra-lightweight multi-monitor live and static wallpaper engine"
@@ -35,6 +35,7 @@ features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
     "Win32_Media_MediaFoundation",
     "Win32_Security",
     "Win32_System_Com",

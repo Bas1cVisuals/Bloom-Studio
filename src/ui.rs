@@ -137,6 +137,7 @@ pub struct SettingsPatch {
     pub scene_interactive: Option<bool>,
     pub shader_audio_reactive: Option<bool>,
     pub enable_html_pages: Option<bool>,
+    pub duck_on_media: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -218,6 +219,7 @@ pub struct UiResourceStats {
     pub browser_procs: u32,
     pub pkg_has_audio: bool,
     pub pkg_tracks: usize,
+    pub pkg_properties: Vec<crate::pkg_engine::PkgProperty>,
 }
 
 #[derive(Serialize)]
@@ -263,7 +265,7 @@ impl UiStatePayload {
                 let vault = crate::vault::is_vault_path(&w.path);
                 let builtin_shader = crate::config::is_shader_path(&w.path);
                 let shader = builtin_shader || w.kind == WallpaperKind::Shader;
-                let builtin = vault || builtin_shader;
+                let builtin = vault || builtin_shader || crate::config::is_protected_wallpaper(w);
                 let thumb_name = if vault {
                     crate::vault::vault_id_from_path(&w.path).map(|id| format!("{id}.jpg"))
                 } else {

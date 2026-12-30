@@ -25,12 +25,12 @@
 
 <p align="center">
   <strong>A native desktop wallpaper engine that gets out of your way.</strong><br/>
-  <strong>~2.39 MB Rust engine</strong> for Windows, Linux, and macOS — with a hardware-accelerated multi-monitor pipeline, native <code>.pkg</code> scene rendering, 12 D3D11 HLSL shaders, Universal Clock Studio, and an <strong>on-demand WebView2 UI</strong> that unloads when you close it to the tray.
+  <strong>~2.56 MB Rust engine</strong> for Windows, Linux, and macOS — with a hardware-accelerated multi-monitor pipeline, sideloaded native <code>.pkg</code> scene rendering, 12 D3D11 HLSL shaders, an interactive <code>.ripple.json</code> living-pond engine, Universal Clock Studio, and an <strong>on-demand WebView2 UI</strong> that unloads when you close it to the tray.
 </p>
 
 <p align="center">
   <a href="https://bloomstudio.bas1cvisuals.online/"><strong>Website</strong></a> ·
-  <a href="#whats-new-in-bloom-studio-v30"><strong>v3.0</strong></a> ·
+  <a href="#whats-new-in-bloom-studio-v311"><strong>v3.1.1</strong></a> ·
   <a href="#download--install"><strong>Download</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#how-it-works"><strong>Architecture</strong></a> ·
@@ -41,9 +41,23 @@
 
 ---
 
-## What's New in Bloom Studio v3.1.0
+## What's New in Bloom Studio v3.1.1
 
-> **Status:** Ready locally (`v3.1.0` — `~2.39 MB` Windows x64). Builds on `v3.0.0`'s Zero-Stroke overhaul with a **native `.pkg` D3D11 renderer** (zero Chromium), **Universal Clock Studio** on every wallpaper style (split side-by-side preview + scrollable controls), **live RAM/VRAM telemetry**, and an interactive **How It Works** setup guide. *(Optional `HTML Pages` WebView2 mode stays OFF by default.)*
+> **Release `v3.1.1`** (`~2.56 MB` Windows x64 — hotfixes, performance upgrades, new shader/ripple engine & full cross-platform audit). Zero `.pkg` archives or third-party artwork are bundled — bring your own sideloaded files and keep the engine tiny and legal.
+
+### Highlights & Hotfixes
+- **High-Hz Frame Pacing & Smoothness:** Switched Windows pacing to `CreateWaitableTimerExW` (`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`) capped per monitor refresh rate (up to `120 Hz`, no burst catch-up ticks, `0%` CPU when parked) with `D3D11_USAGE_DYNAMIC` (`Map(WRITE_DISCARD)`) constant buffers.
+- **Native `.pkg` Engine Upgrades (Sideload-Only):** Added generic `MDLS0004` GPU bone skinning & cloth/hair spring solver (`pkg_bones.rs`, static rest-mesh fallback on malformed rigs, zero heap allocs/frame), exact 19-string physics sweep (`pkg_physics.rs`), modularized renderer/preview (`pkg_player.rs`, `pkg_preview.rs`), particle foundation (`pkg_particles.rs`), and expanded in-memory audio (`pkg_audio.rs`). Measured dual-display CPU dropped ~40% (`23–30%` → `~14%` of one core) and RAM dropped `56.4` → `42.8 MB` in live benchmarks.
+- **Interactive Water-Ripple & Living-Pond Engine (`.ripple.json`):** New pure-Rust D3D11 2-pass renderer (`ripple_player.rs`) that turns any local artwork into a living pond — up to 12 expanding concentric ripples, caustics, smooth Catmull-Rom swimming sprite loops (S-curve tail wave, 5-tap blurred underwater shadows, crest glints, tap-to-scatter), spring-driven floating lily pads/lotus blooms/aquatic plants (`pad`, `lotus`, `bud`, `plant`), bare-desktop mouse tap/glide, and WASAPI audio-reactive bass ripples. Pinned `ripple_*` cards stay protected under **Shaders** with no `×` delete button.
+- **Clock Studio Custom Hex Color & Speedups:** Added a zero-stroke native `<input type="color">` picker + uppercase hex readout with perceptual auto-contrast (`u_clock_rgb`), rAF-throttled live updates, cached RTV, and tight bounding-box early-out.
+- **Mouse On/Off Gating:** Always-visible **Mouse interaction** setting + top-bar **`Mouse On` / `Mouse Off`** toggle across Packages, Shaders, and HTML Pages. Skips `GetCursorPos` completely when Off and gates hover to bare desktop only (`150 ms` cached `WindowFromPoint`).
+- **macOS `.dmg` & Cross-Platform CI Fix:** Fixed a typo (`BoomStudio` → `BloomStudio`) in `.github/workflows/release.yml` that silently dropped the macOS `.dmg` from earlier releases, enforced `if-no-files-found: error` across all release artifact uploads, added `LSMinimumSystemVersion` (`12.0`), cleaned up non-Windows warnings/clippy lints, and enabled `macos-arm64` in CI on every push and PR.
+
+---
+
+## Previously in `v3.1.0` & `v3.0.0` (Zero-Stroke Overhaul)
+
+> Builds on `v3.0.0`'s Zero-Stroke rebuild and `v3.1.0`'s native `.pkg` D3D11 renderer, Universal Clock Studio (split side-by-side preview + scrollable controls), live RAM/VRAM telemetry, and interactive **How It Works** setup guide. *(Optional `HTML Pages` WebView2 mode stays OFF by default.)*
 
 I'm going to be blunt about why there's a big `v3.0` overhaul in the first place: **`v2.2.x` worked, but living with it every day surfaced a bunch of genuinely annoying flaws.** Instead of stacking patches on top of a clunky UI, I tore the interface and parts of the state layer down and rebuilt them properly.
 
@@ -63,7 +77,7 @@ I'm going to be blunt about why there's a big `v3.0` overhaul in the first place
 
 ### What Didn't Change
 
-Still a **`~2.39 MB` pure Rust binary** (no Electron, no bundled browser), still uses the OS WebView2 only while the Studio window is open (or if you opt into `HTML Pages`), still destroys it on close, and still keeps all 8 Cosmic packs encrypted in-memory with zero raw `.mp4` files written to disk.
+Still a **`~2.56 MB` pure Rust binary** (no Electron, no bundled browser), still uses the OS WebView2 only while the Studio window is open (or if you opt into `HTML Pages`), still destroys it on close, and still keeps all 8 Cosmic packs encrypted in-memory with zero raw `.mp4` files written to disk.
 
 ### Current `v3.1.0` Real App Screenshots
 
@@ -91,7 +105,7 @@ Still a **`~2.39 MB` pure Rust binary** (no Electron, no bundled browser), still
 
 ---
 
-## Preview (`v3.1.0` — Live Release)
+## Preview (`v3.1.1` — Latest Release)
 
 <p align="center">
   <img src=".github/assets/preview.jpg" alt="Bloom Live Wallpaper Studio — Bento Dashboard Preview" width="100%" />
@@ -153,7 +167,7 @@ Most desktop wallpaper engines bundle an entire browser (`150–400 MB`), keep h
 
 | What Matters | Typical Heavy Wallpaper Apps | Bloom Live Wallpaper Studio |
 | :--- | :--- | :--- |
-| **Windows Executable** | 100 – 400+ MB (bundled browser) | **2.39 MB** (`x86_64`) / **2.25 MB** (`ARM64`) native Rust |
+| **Windows Executable** | 100 – 400+ MB (bundled browser) | **~2.56 MB** (`x86_64`) / **~2.3 MB** (`ARM64`) native Rust |
 | **UI Process While in Tray** | Often stays resident 24/7 | **Destroyed on close** + `trim_memory()` |
 | **Multi-Monitor Video Sync** | Often 1 decoder per monitor | **1 shared decoder** across synced displays |
 | **Static Wallpapers** | Sometimes keeps render loop active | **0% GPU**, no idle render timers |
@@ -214,16 +228,17 @@ Every category in Bloom Studio maps to a dedicated, honest backend — **zero bu
 | **Static** | Windows `IDesktopWallpaper` (`gsettings` / `swww` / `swaybg` / `feh` on Linux, `osascript` on macOS) | **0% GPU**, no idle render timer, `0` browser processes | Still images (`PNG`, `JPG`, `WebP`, `BMP`) only |
 | **Live Video** | D3D11 + DirectComposition + Media Foundation (`1` shared decoder across synced monitors) | One active 4K frame is ~33 MB; `Sync All` avoids duplicate decoders | Linux delegates to `mpvpaper`/`mpv`; macOS live video planned |
 | **Shaders** | 12 built-in + custom `.hlsl` (`ps_5_0`) directly on D3D11; optional zero-alloc WASAPI loopback audio | Tiny GPU draw, `0` browser processes, zero forced mouse glow | Windows D3D11 only |
-| **Packages (`.pkg`)** | Streaming `PKGV00xx` reader (`src/pkg_engine.rs`) + pure-Rust LZ4 / `TEXV` decoder + `MDLV0023` GPU bone sway + WE-GLSL → HLSL transpiler (`src/pkg_shader.rs`) + in-memory `.ogg/.mp3/.wav` via Media Foundation (`src/platform/windows_backend/pkg_audio.rs`) | Tested on a 67-layer 4K `scene.pkg`: **`41.9 MB` (720p)**, **`63.9 MB` (1080p)**, **`111.3 MB` (2.5K)**, **`182.8 MB` (4K)** VRAM, `0` browser procs, zero temp extraction | No arbitrary SceneScript JS VM or full particle/editor suite |
+| **Ripple Engine (`.ripple.json`)** | Pure-Rust D3D11 2-pass water shader (`ripple_player.rs`): 12 expanding rings, caustics, Catmull-Rom swimming sprites + 5-tap shadows, spring-driven lily pads/lotus (`pad`, `lotus`, `bud`, `plant`), tap-to-scatter & WASAPI bass | Tiny GPU draw, `0` browser processes, local sidecar media | Windows D3D11 only; zero copyrighted art bundled |
+| **Packages (`.pkg`)** | Streaming `PKGV00xx` reader (`src/pkg_engine.rs`) + pure-Rust LZ4 / `TEXV` decoder + `MDLS0004` GPU bone skinning/cloth sway (`pkg_bones.rs`) + 19-string physics (`pkg_physics.rs`) + WE-GLSL → HLSL transpiler (`src/pkg_shader.rs`) + particle foundation (`pkg_particles.rs`) + in-memory `.ogg/.mp3/.wav` via Media Foundation | Tested on a 68-layer 4K `scene.pkg`: **`~43 MB` (720p)**, **`~66 MB` (1080p)**, **`~116 MB` (2.5K)**, **`~192 MB` (4K)** VRAM, `0` browser procs, zero temp extraction | Sideload-only (no `.pkg` bundled); no arbitrary SceneScript JS VM yet |
 | **HTML Pages** *(Off by default)* | Opt-in isolated WebView2 host + token-guarded `127.0.0.1:0` loopback server (`Range 206`) | **~150–300 MB+ RAM** while active (destroyed when switched away) | Windows WebView2 only; disabled by default in Settings & Setup |
-| **Universal Clock Studio** | Inline SDF pass inside Shaders; premultiplied-alpha DirectComposition overlay (`clock_overlay.rs`) with bounding-box early-out (**80–95% of pixels skipped**) on Static, Live, Packages & HTML Pages | Destroyed (`0` VRAM / `0` CPU) when off; `1 Hz` digits, `~12 Hz` pulse, `30 Hz` analog sweep | Windows D3D11; split `16:9` preview updates only on visible change |
+| **Universal Clock Studio** | Inline SDF pass inside Shaders; premultiplied-alpha DirectComposition overlay (`clock_overlay.rs`) with cached RTV, Custom hex color (`u_clock_rgb`), and bounding-box early-out (**80–95% of pixels skipped**) on Static, Live, Packages & HTML Pages | Destroyed (`0` VRAM / `0` CPU) when off; `1 Hz` digits, `~12 Hz` pulse, `30 Hz` analog sweep | Windows D3D11; split `16:9` preview updates only on visible change |
 | **Cosmic Vault** | `BLMPAK01` SHA-256 CTR encrypted packs (`cosmic-1k/2k/4k.bpk`) decrypted in memory via `SHCreateMemStream` | `26.4 MB` (1K) · `70.4 MB` (2K) · `130.6 MB` (4K) cached offline | Prevents casual extraction, not screen recording |
 | **Live Telemetry Pill** | `K32GetProcessMemoryInfo` + `PkgWallpaperPlayer::vram_mb()` via lightweight `push_stats()` every 2 s | Runs **only while Studio UI is open** (`0` polling when closed to tray) | Process working set reflects OS paging & active MF queues |
 
-### Published `v3.1.0` Release Sizes (GitHub Actions)
-- **Windows:** `Bloom-Studio-windows-x86_64.exe` (**2.39 MB**) · `Bloom-Studio-windows-arm64.exe` (**2.25 MB**) · `BloomStudio-Setup-x86_64.exe` (**3.09 MB**) · `BloomStudio-Setup-arm64.exe` (**3.06 MB**)
-- **Linux:** `boom-studio_3.1.0_amd64.deb` (**1.17 MB**) · `boom-studio_3.1.0_arm64.deb` (**1.20 MB**) · `tar.gz` (**1.40 MB** / **1.38 MB**)
-- **macOS:** `boom-studio-macos-arm64.tar.gz` (**0.89 MB**)
+### Release Asset Sizes (`v3.1.1` / Baseline)
+- **Windows:** `Bloom-Studio-windows-x86_64.exe` (**~2.56 MB**) · `Bloom-Studio-windows-arm64.exe` (**~2.3 MB**) · Inno Setup installers (`~3.1 MB`)
+- **Linux:** `boom-studio_3.1.1_amd64.deb` (**~1.2 MB**) · `boom-studio_3.1.1_arm64.deb` (**~1.2 MB**) · `tar.gz` (**~1.4 MB**)
+- **macOS:** `BloomStudio-macOS-arm64.dmg` (fixed in `v3.1.1`!) · `boom-studio-macos-arm64.tar.gz` (**~0.9 MB**)
 - **Integrity:** Verified via `SHA256SUMS.txt` on every release.
 
 ## How It Works
@@ -232,7 +247,7 @@ Bloom splits work into **two clean layers** so you get native speed *and* a mode
 
 ```mermaid
 flowchart LR
-    subgraph Engine ["Always-On Native Rust Engine (2.39 MB x64)"]
+    subgraph Engine ["Always-On Native Rust Engine (~2.56 MB x64)"]
         MF["Media Foundation + D3D11 + DirectComposition"]
         Pkg["Native PKGV00xx + WE-GLSL Transpiler + GPU Sway"]
         Clk["Universal Clock Overlay (Zero Cost When Off)"]
@@ -281,11 +296,12 @@ flowchart LR
 
 ## Roadmap
 
-### Shipped (`v3.1.0` Live Release)
-- [x] Native Rust engine (**`2.39 MB`** Windows x64, **`2.25 MB`** ARM64) with Direct3D 11 + DirectComposition + Media Foundation
-- [x] **Native `.pkg` D3D11 Renderer** — streaming `PKGV00xx`, pure-Rust LZ4 / `TEXV` decoding, display-native VRAM scaling (`41.9–182.8 MB` measured across 67 layers), `MDLV0023` GPU cloth/hair sway, WE-GLSL → HLSL transpilation, and in-memory `.ogg/.mp3/.wav` audio
-- [x] **12 Native D3D11 HLSL Shaders** + custom `.hlsl` sideloading + opt-in WASAPI audio reactivity (zero forced mouse glow)
-- [x] **Universal Clock Studio** — split side-by-side pinned `16:9` preview + scrollable controls; 4 SDF faces (`Quartz`, `Tube`, `Matrix 5×7`, `Analog`) + System Font atlas on **every** wallpaper style
+### Shipped (`v3.1.1` Latest Release)
+- [x] Native Rust engine (**`~2.56 MB`** Windows x64) with Direct3D 11 + DirectComposition + Media Foundation + `CreateWaitableTimerExW` high-Hz pacing
+- [x] **Interactive `.ripple.json` Living-Pond Engine** — 12 expanding ripples, caustics, swimming Catmull-Rom sprites with 5-tap shadows & S-curve tail waves, spring-driven lily pads/lotus blooms, bare-desktop mouse tap/scatter & WASAPI bass ripples (zero media bundled)
+- [x] **Native `.pkg` D3D11 Renderer (Sideload-Only)** — streaming `PKGV00xx`, pure-Rust LZ4 / `TEXV` decoding, display-native VRAM scaling, `MDLS0004` GPU bone skinning/cloth sway, 19-string physics, WE-GLSL → HLSL transpilation, particle foundation, and in-memory `.ogg/.mp3/.wav` audio
+- [x] **12 Native D3D11 HLSL Shaders** + custom `.hlsl` sideloading + opt-in WASAPI audio reactivity + pinned `ripple_*` protection (zero forced mouse glow)
+- [x] **Universal Clock Studio** — split side-by-side pinned `16:9` preview + scrollable controls; 4 SDF faces (`Quartz`, `Tube`, `Matrix 5×7`, `Analog`) + System Font atlas + **Custom hex color picker** on **every** wallpaper style
 - [x] **Live Resource Telemetry Pill** — measured process RAM, package VRAM, native resolution, and browser process count (only while Studio is open)
 - [x] **Interactive `How It Works` Setup** + optional `HTML Pages` WebView2 toggle (OFF by default)
 - [x] Single-decode shared multi-monitor sync (`Sync All`) + drag-to-display assignment
@@ -370,7 +386,29 @@ Click **Add Scene** (or drag a folder onto Studio). Bloom starts an **isolated, 
 
 Scenes optionally read `window.__bloom.audio` (`[bass, mid, treble, rms]`) or define `window.onBloomAudio(b, m, t, r)`. Global Mute/Volume/Pause controls automatically suspend `<audio>`, `<video>`, `AudioContext`, and `requestAnimationFrame`.
 
-> **Honest `.pkg` scope:** Dropping a Wallpaper Engine `.pkg` safely streams its `PKGV00xx` archive with zero temp disk extraction. Embedded `.mp4`/`.webm`/`.mkv` videos import directly; `scene.json` packages run **natively on Direct3D 11** with LZ4/`TEXV` decoding, `MDLV0023` GPU cloth/hair sway, transpiled WE-GLSL shaders, and in-memory `.ogg/.mp3/.wav` audio via Media Foundation. Arbitrary SceneScript JS VMs and full particle/editor UIs are **not** executed natively (and optional WebView2 **HTML Pages** stays OFF by default).
+### 3. Interactive `.ripple.json` Living-Pond Sidecar (Zero Bundled Media)
+Pair any local pond/water image + optional transparent top-down sprites with a `.ripple.json` sidecar file and load it in Bloom Studio (Windows D3D11):
+
+```json
+{
+  "image": "pond_bg.jpg",
+  "water_intensity": 1.0,
+  "caustics": 0.45,
+  "audio_ripples": true,
+  "sprites": [
+    { "image": "koi.png", "scale": 0.36, "speed": 0.035, "swim_rate": 3.0, "phase": 0.0,
+      "path": [[0.52, 0.26], [0.62, 0.44], [0.52, 0.65], [0.38, 0.48]] }
+  ],
+  "pads": [
+    { "pos": [0.18, 0.20], "radius": 0.13, "phase": 0.3, "kind": "lotus" },
+    { "pos": [0.31, 0.26], "radius": 0.14, "phase": 1.9, "kind": "pad" }
+  ],
+  "emitters": [[0.50, 0.52]]
+}
+```
+> Supports `kind: "pad" | "lotus" | "bud" | "plant"` with damped spring sway, bow-wave reaction from swimming sprites, click-to-dip + rim splash, and bass-reactive ripples.
+
+> **Honest `.pkg` scope:** Dropping a Wallpaper Engine `.pkg` safely streams its `PKGV00xx` archive with zero temp disk extraction. Embedded `.mp4`/`.webm`/`.mkv` videos import directly; `scene.json` packages run **natively on Direct3D 11** with LZ4/`TEXV` decoding, `MDLS0004` GPU bone skinning/cloth sway, 19-string physics, transpiled WE-GLSL shaders, particle foundation, and in-memory `.ogg/.mp3/.wav` audio via Media Foundation. **No `.pkg` archives are bundled.** Arbitrary SceneScript JS VMs are **not** executed natively (and optional WebView2 **HTML Pages** stays OFF by default).
 
 ---
 
@@ -386,7 +424,7 @@ Scenes optionally read `window.__bloom.audio` (`[bass, mid, treble, rms]`) or de
 
 ## Quick FAQ
 
-- **Does Bloom Studio use Electron?** No. It is a **`2.39 MB`** native Rust binary on Windows x64 (`2.25 MB` ARM64, `1.17 MB` `.deb` on Linux x64, `0.89 MB` `.tar.gz` on macOS ARM64). It uses the OS's built-in WebView2 only while the Studio window (or opt-in **HTML Pages**) is open, and destroys it on close.
+- **Does Bloom Studio use Electron?** No. It is a **`~2.56 MB`** native Rust binary on Windows x64 (`~2.3 MB` ARM64, `~1.2 MB` `.deb` on Linux, `~0.9 MB` `.tar.gz` on macOS ARM64). It uses the OS's built-in WebView2 only while the Studio window (or opt-in **HTML Pages**) is open, and destroys it on close.
 - **Do I have to re-download Cosmic quality tiers every time?** No. Each downloaded tier (`1K`, `2K`, `4K`) caches separately in `%LOCALAPPDATA%\Aurapaper\cosmic-{1k,2k,4k}.bpk` for instant offline switching.
 - **Why does memory look higher while a 4K live video plays?** A single uncompressed 4K frame is ~33 MB. Media Foundation's decode queue plus swapchain buffers hold active frames while playing; pausing, using static wallpapers, enabling **Sync All** (shared decoder), or closing the window trims memory immediately.
 - **Does it hurt gaming FPS?** No — **Auto-pause on fullscreen apps** is enabled by default.

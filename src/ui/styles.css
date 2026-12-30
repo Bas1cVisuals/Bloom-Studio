@@ -2907,6 +2907,54 @@ html[data-theme="dark"] .ob-step-pill:not(.active) {
   border-top: 1px solid var(--divider);
 }
 
+.clock-color-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.clock-color-picker-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  background: var(--s2);
+  cursor: pointer;
+  transition: background 140ms var(--ease);
+}
+
+.clock-color-picker-wrap:hover {
+  background: var(--s3);
+}
+
+.clock-color-swatch {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.clock-color-swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.clock-color-swatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: 999px;
+}
+
+.clock-color-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--text-soft);
+}
+
 .clock-mini-toggle {
   display: flex;
   align-items: center;

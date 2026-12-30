@@ -34,6 +34,8 @@ pub struct DecodedTexture {
     pub width: u32,
     pub height: u32,
     pub format: TexFormat,
+    /// Raw Wallpaper Engine `.tex` header flags (`0x1` = no interpolation/POINT, `0x2` = clamp UV).
+    pub flags: u32,
     pub bytes: Vec<u8>,
 }
 
@@ -49,10 +51,29 @@ pub struct PkgVertex {
     pub sway: f32,
 }
 
+#[derive(Debug, Clone)]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub struct PkgBone {
+    pub parent: i32,
+    pub local_mat: [f32; 16],
+}
+
+#[derive(Debug, Clone, Copy)]
+#[repr(C)]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub struct PkgSkinVertex {
+    pub pos: [f32; 3],
+    pub uv: [f32; 2],
+    pub bidx: [u32; 4],
+    pub bwgt: [f32; 4],
+}
+
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub struct PkgMesh {
     pub vertices: Vec<PkgVertex>,
     pub indices: Vec<u32>,
+    pub bones: Vec<PkgBone>,
+    pub skin_verts: Vec<PkgSkinVertex>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +103,8 @@ pub struct PkgLayer {
     pub tex_entry: String,
     pub tex_entries: Vec<String>,
     pub shader_kind: PkgShaderKind,
+    pub combos: HashMap<String, i32>,
+    pub const_values: HashMap<String, [f32; 4]>,
     pub mdl_entry: Option<String>,
     pub origin_x: f32,
     pub origin_y: f32,
@@ -93,6 +116,52 @@ pub struct PkgLayer {
     pub parallax_x: f32,
     pub parallax_y: f32,
     pub blend: PkgBlend,
+    /// True for initially hidden eclipse/gather overlays activated by a double-tap.
+    pub eclipse_fx: bool,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct PkgProperty {
+    pub key: String,
+    pub label: String,
+    pub kind: String, // "slider" | "bool" | "combo" | "color"
+    pub value: f32,
+    pub min: f32,
+    pub max: f32,
+}
+
+#[derive(Debug, Clone, Copy)]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub struct PkgMoonSpec {
+    pub center_x: f32,
+    pub center_y: f32,
+    pub radius: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub enum PkgParticleKind {
+    Wildfire,
+    Ember,
+    Ash,
+    Fog,
+    Dust,
+    Spark,
+    SlashTrail,
+}
+
+#[derive(Debug, Clone, Copy)]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub struct PkgParticleEmitter {
+    pub kind: PkgParticleKind,
+    pub origin_x: f32,
+    pub origin_y: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub alpha: f32,
+    pub size_mul: f32,
+    #[allow(dead_code)]
+    pub count_mul: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -102,6 +171,8 @@ pub struct PkgSceneSpec {
     pub ortho_h: f32,
     pub clear_color: [f32; 3],
     pub layers: Vec<PkgLayer>,
+    pub particles: Vec<PkgParticleEmitter>,
+    pub moon: Option<PkgMoonSpec>,
     #[allow(dead_code)]
     pub puppet_count: usize,
     #[allow(dead_code)]
@@ -220,6 +291,28 @@ impl PkgArchive {
         let mut list = if !music.is_empty() { music } else { all_audio };
         list.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
         list.into_iter().map(|(_, k)| k).collect()
+    }
+
+    /// Returns short pluck/string audio entries (`< 50 KB`, sorted naturally by embedded digits)
+    /// so interactive `.pkg` scenes can trigger native harp/reed voices straight from RAM.
+    pub fn pluck_entries(&self) -> Vec<String> {
+        let mut items: Vec<(u32, String)> = Vec::new();
+        for (k, e) in &self.entries {
+            if e.size > 0
+                && e.size < 50 * 1024
+                && (k.ends_with(".ogg") || k.ends_with(".mp3") || k.ends_with(".wav"))
+            {
+                let stem = Path::new(k)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("");
+                let digits: String = stem.chars().filter(|c| c.is_ascii_digit()).collect();
+                let idx = digits.parse::<u32>().unwrap_or(u32::MAX);
+                items.push((idx, k.clone()));
+            }
+        }
+        items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        items.into_iter().map(|(_, k)| k).collect()
     }
 
     pub fn read_entry(&mut self, name: &str) -> Result<Vec<u8>> {
@@ -407,7 +500,7 @@ pub fn decode_tex_mip0(bytes: &[u8], display_scale: f32) -> Result<DecodedTextur
     }
 
     let fmt = read_u32_at(bytes, &mut pos)?;
-    let _flags = read_u32_at(bytes, &mut pos)?;
+    let flags = read_u32_at(bytes, &mut pos)?;
     let _tex_w = read_u32_at(bytes, &mut pos)?;
     let _tex_h = read_u32_at(bytes, &mut pos)?;
     let _img_w = read_u32_at(bytes, &mut pos)?;
@@ -466,6 +559,7 @@ pub fn decode_tex_mip0(bytes: &[u8], display_scale: f32) -> Result<DecodedTextur
             width: dw,
             height: dh,
             format: TexFormat::Rgba8,
+            flags,
             bytes: scaled,
         });
     }
@@ -481,6 +575,7 @@ pub fn decode_tex_mip0(bytes: &[u8], display_scale: f32) -> Result<DecodedTextur
                 width: dw,
                 height: dh,
                 format: TexFormat::Rgba8,
+                flags,
                 bytes: scaled,
             })
         }
@@ -488,18 +583,21 @@ pub fn decode_tex_mip0(bytes: &[u8], display_scale: f32) -> Result<DecodedTextur
             width: mip_w,
             height: mip_h,
             format: TexFormat::Bc3,
+            flags,
             bytes: payload,
         }),
         6 => Ok(DecodedTexture {
             width: mip_w,
             height: mip_h,
             format: TexFormat::Bc2,
+            flags,
             bytes: payload,
         }),
         7 => Ok(DecodedTexture {
             width: mip_w,
             height: mip_h,
             format: TexFormat::Bc1,
+            flags,
             bytes: payload,
         }),
         8 => {
@@ -520,6 +618,7 @@ pub fn decode_tex_mip0(bytes: &[u8], display_scale: f32) -> Result<DecodedTextur
                 width: dw,
                 height: dh,
                 format: TexFormat::Rgba8,
+                flags,
                 bytes: scaled,
             })
         }
@@ -542,6 +641,7 @@ pub fn decode_tex_mip0(bytes: &[u8], display_scale: f32) -> Result<DecodedTextur
                 width: dw,
                 height: dh,
                 format: TexFormat::Rgba8,
+                flags,
                 bytes: scaled,
             })
         }
@@ -661,7 +761,121 @@ pub fn parse_mdl_rest_mesh(bytes: &[u8]) -> Result<PkgMesh> {
         indices.push(idx);
     }
 
-    Ok(PkgMesh { vertices, indices })
+    let bones = parse_mdl_bones(bytes, i_end);
+    let mut skin_verts = Vec::new();
+    if stride == 80 && bones.len() > 1 {
+        let max_bone = (bones.len() - 1) as u32;
+        skin_verts.reserve(v_count);
+        for i in 0..v_count {
+            let base = i * stride;
+            let x = f32::from_le_bytes(v_slice[base..base + 4].try_into()?);
+            let y = f32::from_le_bytes(v_slice[base + 4..base + 8].try_into()?);
+            let z = f32::from_le_bytes(v_slice[base + 8..base + 12].try_into()?);
+            let u = f32::from_le_bytes(v_slice[base + uv_off..base + uv_off + 4].try_into()?);
+            let v = f32::from_le_bytes(v_slice[base + uv_off + 4..base + uv_off + 8].try_into()?);
+            let mut bidx = [0u32; 4];
+            let mut bwgt = [0.0f32; 4];
+            let mut wsum = 0.0f32;
+            for k in 0..4usize {
+                let raw_i = u32::from_le_bytes(
+                    v_slice[base + 40 + k * 4..base + 44 + k * 4].try_into()?,
+                );
+                let raw_w = f32::from_le_bytes(
+                    v_slice[base + 56 + k * 4..base + 60 + k * 4].try_into()?,
+                );
+                if raw_w.is_finite() && raw_w > 0.0 {
+                    bidx[k] = raw_i.min(max_bone);
+                    bwgt[k] = raw_w;
+                    wsum += raw_w;
+                }
+            }
+            if wsum > 1e-5 {
+                let inv = 1.0 / wsum;
+                for w in &mut bwgt {
+                    *w *= inv;
+                }
+            } else {
+                bidx[0] = 0;
+                bwgt[0] = 1.0;
+            }
+            skin_verts.push(PkgSkinVertex {
+                pos: [x, y, z],
+                uv: [u, v],
+                bidx,
+                bwgt,
+            });
+        }
+    }
+
+    Ok(PkgMesh {
+        vertices,
+        indices,
+        bones,
+        skin_verts,
+    })
+}
+
+/// Parses generic `MDLS0004` skeleton hierarchies (parent index + column-major 4×4 local bind
+/// matrix) from any Wallpaper Engine puppet `.mdl` file. Returns empty if absent or unsupported.
+fn parse_mdl_bones(bytes: &[u8], start_pos: usize) -> Vec<PkgBone> {
+    const MAGIC: &[u8] = b"MDLS0004\0";
+    let search_from = start_pos.min(bytes.len());
+    let Some(rel) = bytes[search_from..]
+        .windows(MAGIC.len())
+        .position(|w| w == MAGIC)
+    else {
+        return Vec::new();
+    };
+    let mut pos = search_from + rel + MAGIC.len();
+    let Ok(_unk) = read_u32_at(bytes, &mut pos) else {
+        return Vec::new();
+    };
+    let Ok(bone_count) = read_u32_at(bytes, &mut pos) else {
+        return Vec::new();
+    };
+    let n = bone_count as usize;
+    if n == 0 || n > 64 {
+        return Vec::new();
+    }
+    let mut bones = Vec::with_capacity(n);
+    for _ in 0..n {
+        if read_cstr(bytes, &mut pos).is_err() {
+            return Vec::new();
+        }
+        if read_u32_at(bytes, &mut pos).is_err() {
+            return Vec::new();
+        }
+        let Ok(parent_u32) = read_u32_at(bytes, &mut pos) else {
+            return Vec::new();
+        };
+        let parent = parent_u32 as i32;
+        if parent < -1 || parent >= n as i32 {
+            return Vec::new();
+        }
+        let Ok(mat_len) = read_u32_at(bytes, &mut pos) else {
+            return Vec::new();
+        };
+        if mat_len != 64 || pos + 65 > bytes.len() {
+            return Vec::new();
+        }
+        let mut local_mat = [0.0f32; 16];
+        for slot in &mut local_mat {
+            let v = f32::from_le_bytes([
+                bytes[pos],
+                bytes[pos + 1],
+                bytes[pos + 2],
+                bytes[pos + 3],
+            ]);
+            if !v.is_finite() {
+                return Vec::new();
+            }
+            *slot = v;
+            pos += 4;
+        }
+        pos += 1; // trailing flag byte present after each MDLS0004 bone matrix
+        bones.push(PkgBone { parent, local_mat });
+    }
+    bones
 }
 
 fn parse_vec2(val: Option<&Value>, default: [f32; 2]) -> [f32; 2] {
@@ -735,9 +949,89 @@ pub fn parse_scene_spec(archive: &mut PkgArchive) -> Result<PkgSceneSpec> {
         .unwrap_or_default();
 
     let mut layers = Vec::new();
+    let mut particles = Vec::new();
     let mut puppet_count = 0usize;
+    let mut moon_spec: Option<PkgMoonSpec> = None;
     for obj in objects {
-        if !parse_prop_bool(obj.get("visible"), true) {
+        let is_visible = parse_prop_bool(obj.get("visible"), true);
+        if let Some(part_path) = obj.get("particle").and_then(|v| v.as_str()) {
+            if is_visible && !part_path.trim().is_empty() {
+                let low = part_path.to_ascii_lowercase();
+                let vis_user = obj
+                    .pointer("/visible/user")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                let mut kind = if low.contains("wildfire") || low.contains("flame") || low.contains("fire") {
+                    Some(PkgParticleKind::Wildfire)
+                } else if low.contains("ember") {
+                    Some(PkgParticleKind::Ember)
+                } else if low.contains("ash") {
+                    Some(PkgParticleKind::Ash)
+                } else if low.contains("fog") || low.contains("smoke") {
+                    Some(PkgParticleKind::Fog)
+                } else if low.contains("dust") {
+                    Some(PkgParticleKind::Dust)
+                } else if low.contains("spark") {
+                    Some(PkgParticleKind::Spark)
+                } else if low.contains("getsuga")
+                    || low.contains("slash")
+                    || low.contains("trail")
+                    || vis_user.contains("trail")
+                    || vis_user.contains("cleave")
+                {
+                    Some(PkgParticleKind::SlashTrail)
+                } else {
+                    None
+                };
+                if kind.is_none() && archive.has_entry(part_path) {
+                    if let Ok(pj) = archive.read_json(part_path) {
+                        let is_rope = pj
+                            .get("renderer")
+                            .and_then(|v| v.as_array())
+                            .is_some_and(|arr| {
+                                arr.iter().any(|r| {
+                                    r.get("name")
+                                        .and_then(|n| n.as_str())
+                                        .is_some_and(|n| n.eq_ignore_ascii_case("rope"))
+                                })
+                            });
+                        if is_rope {
+                            kind = Some(PkgParticleKind::SlashTrail);
+                        }
+                    }
+                }
+                if let Some(kind) = kind {
+                    let origin = parse_vec3(obj.get("origin"), [ortho_w * 0.5, ortho_h * 0.5, 0.0]);
+                    let scale = parse_vec3(obj.get("scale"), [1.0, 1.0, 1.0]);
+                    let ov = obj.get("instanceoverride");
+                    let alpha = ov
+                        .and_then(|o| o.get("alpha"))
+                        .and_then(|v| v.as_f64())
+                        .map(|v| v as f32)
+                        .unwrap_or(if kind == PkgParticleKind::Wildfire { 0.48 } else { 0.85 });
+                    let size_mul = ov
+                        .and_then(|o| o.get("size"))
+                        .and_then(|v| v.as_f64())
+                        .map(|v| v as f32)
+                        .unwrap_or(1.0);
+                    let count_mul = ov
+                        .and_then(|o| o.get("count"))
+                        .and_then(|v| v.as_f64())
+                        .map(|v| v as f32)
+                        .unwrap_or(1.0);
+                    particles.push(PkgParticleEmitter {
+                        kind,
+                        origin_x: origin[0],
+                        origin_y: origin[1],
+                        scale_x: scale[0],
+                        scale_y: scale[1],
+                        alpha,
+                        size_mul,
+                        count_mul,
+                    });
+                }
+            }
             continue;
         }
         let Some(model_path) = obj.get("image").and_then(|v| v.as_str()) else {
@@ -765,6 +1059,15 @@ pub fn parse_scene_spec(archive: &mut PkgArchive) -> Result<PkgSceneSpec> {
         else {
             continue;
         };
+        let shader_raw = pass0
+            .get("shader")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let shader_name = shader_raw.to_ascii_lowercase();
+        let eclipse_fx = shader_name.ends_with("stm_gather");
+        if !is_visible && !eclipse_fx {
+            continue;
+        }
         let tex_arr: Vec<String> = pass0
             .get("textures")
             .and_then(|v| v.as_array())
@@ -784,20 +1087,11 @@ pub fn parse_scene_spec(archive: &mut PkgArchive) -> Result<PkgSceneSpec> {
         else {
             continue;
         };
-        let shader_raw = pass0
-            .get("shader")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-        let shader_name = shader_raw.to_ascii_lowercase();
-        let mat_stem = Path::new(mat_path)
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("");
         let is_generic_img = shader_name.is_empty()
             || shader_name.contains("genericimage")
             || shader_name.contains("genericparticle");
 
-        let shader_kind = if !is_generic_img && !mat_stem.eq_ignore_ascii_case(tex_name) {
+        let shader_kind = if !is_generic_img {
             let vert_entry = format!("shaders/{shader_raw}.vert");
             let frag_entry = format!("shaders/{shader_raw}.frag");
             if archive.has_entry(&vert_entry) && archive.has_entry(&frag_entry) {
@@ -806,6 +1100,11 @@ pub fn parse_scene_spec(archive: &mut PkgArchive) -> Result<PkgSceneSpec> {
                     .next()
                     .unwrap_or(shader_raw)
                     .to_ascii_lowercase();
+                if short == "stm_moon" && moon_spec.is_none() {
+                    if let Ok(fb) = archive.read_entry(&frag_entry) {
+                        moon_spec = parse_moon_spec_from_frag(&String::from_utf8_lossy(&fb));
+                    }
+                }
                 PkgShaderKind::Custom {
                     name: short,
                     vert_entry,
@@ -865,11 +1164,45 @@ pub fn parse_scene_spec(archive: &mut PkgArchive) -> Result<PkgSceneSpec> {
             .unwrap_or("layer")
             .to_string();
 
+        let mut combos = HashMap::new();
+        if let Some(c_obj) = pass0.get("combos").and_then(|v| v.as_object()) {
+            for (k, v) in c_obj {
+                let n = v
+                    .as_i64()
+                    .map(|x| x as i32)
+                    .or_else(|| v.as_bool().map(|b| if b { 1 } else { 0 }));
+                if let Some(val) = n {
+                    combos.insert(k.clone(), val);
+                }
+            }
+        }
+        let mut const_values = HashMap::new();
+        if let Some(cv_obj) = pass0.get("constantshadervalues").and_then(|v| v.as_object()) {
+            for (k, v) in cv_obj {
+                let arr = if let Some(n) = v.as_f64() {
+                    [n as f32, 0.0, 0.0, 0.0]
+                } else if let Some(s) = v.as_str() {
+                    let mut it = s.split_whitespace().filter_map(|t| t.parse::<f32>().ok());
+                    [
+                        it.next().unwrap_or(0.0),
+                        it.next().unwrap_or(0.0),
+                        it.next().unwrap_or(0.0),
+                        it.next().unwrap_or(1.0),
+                    ]
+                } else {
+                    continue;
+                };
+                const_values.insert(k.to_ascii_lowercase(), arr);
+            }
+        }
+
         layers.push(PkgLayer {
             name,
             tex_entry,
             tex_entries,
             shader_kind,
+            combos,
+            const_values,
             mdl_entry,
             origin_x: origin[0],
             origin_y: origin[1],
@@ -881,6 +1214,7 @@ pub fn parse_scene_spec(archive: &mut PkgArchive) -> Result<PkgSceneSpec> {
             parallax_x: parallax[0],
             parallax_y: parallax[1],
             blend,
+            eclipse_fx,
         });
     }
 
@@ -889,9 +1223,131 @@ pub fn parse_scene_spec(archive: &mut PkgArchive) -> Result<PkgSceneSpec> {
         ortho_h,
         clear_color,
         layers,
+        particles,
+        moon: moon_spec,
         puppet_count,
         shader_count: archive.shader_count,
         audio_count: archive.audio_count,
+    })
+}
+
+/// Reads user-editable `general.properties` from a `.pkg` archive or sibling `project.json`
+/// so Bloom Studio can surface generic scene sliders/toggles without hardcoding scene names.
+pub fn parse_pkg_properties(pkg_path: &Path) -> Vec<PkgProperty> {
+    let raw_json = if let Some(parent) = pkg_path.parent() {
+        let proj = parent.join("project.json");
+        if proj.is_file() {
+            std::fs::read_to_string(proj).ok()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    let val: Option<Value> = raw_json
+        .as_deref()
+        .and_then(|s| serde_json::from_str(s.strip_prefix('\u{feff}').unwrap_or(s)).ok())
+        .or_else(|| {
+            PkgArchive::open(pkg_path)
+                .ok()
+                .and_then(|mut a| a.read_json("project.json").ok())
+        });
+    let Some(props) = val
+        .as_ref()
+        .and_then(|v| v.pointer("/general/properties"))
+        .and_then(|v| v.as_object())
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (key, meta) in props {
+        let ptype = meta
+            .get("type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let label = meta
+            .get("text")
+            .and_then(|v| v.as_str())
+            .unwrap_or(key)
+            .to_string();
+        match ptype.as_str() {
+            "slider" => {
+                let value = meta.get("value").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+                let min = meta.get("min").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+                let max = meta.get("max").and_then(|v| v.as_f64()).unwrap_or(1.0) as f32;
+                if value.is_finite() && min.is_finite() && max.is_finite() && max > min {
+                    out.push(PkgProperty {
+                        key: key.clone(),
+                        label,
+                        kind: "slider".to_string(),
+                        value: value.clamp(min, max),
+                        min,
+                        max,
+                    });
+                }
+            }
+            "bool" => {
+                let b = meta.get("value").and_then(|v| v.as_bool()).unwrap_or(false);
+                out.push(PkgProperty {
+                    key: key.clone(),
+                    label,
+                    kind: "bool".to_string(),
+                    value: if b { 1.0 } else { 0.0 },
+                    min: 0.0,
+                    max: 1.0,
+                });
+            }
+            "combo" => {
+                let value = meta.get("value").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+                out.push(PkgProperty {
+                    key: key.clone(),
+                    label,
+                    kind: "combo".to_string(),
+                    value: if value.is_finite() { value } else { 0.0 },
+                    min: 0.0,
+                    max: 10.0,
+                });
+            }
+            _ => {}
+        }
+    }
+    out.sort_by(|a, b| a.key.cmp(&b.key));
+    out
+}
+
+/// Extracts sphere center (top-down UHD coords) and radius dynamically from a lunar `.frag` shader.
+fn parse_moon_spec_from_frag(frag: &str) -> Option<PkgMoonSpec> {
+    let mut cx = None;
+    let mut cy = None;
+    let mut radius = None;
+    for line in frag.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("float radius=") {
+            if let Some(num) = rest.split(';').next() {
+                if let Ok(v) = num.trim().parse::<f32>() {
+                    if v.is_finite() && v > 20.0 {
+                        radius = Some(v);
+                    }
+                }
+            }
+        } else if let Some(idx) = t.find("vec2 contactPoint=p+vec2(") {
+            let sub = &t[idx + "vec2 contactPoint=p+vec2(".len()..];
+            if let Some(end) = sub.find(')') {
+                let mut parts = sub[..end].split(',');
+                if let (Some(xs), Some(ys)) = (parts.next(), parts.next()) {
+                    if let (Ok(x), Ok(y)) = (xs.trim().parse::<f32>(), ys.trim().parse::<f32>()) {
+                        cx = Some(x);
+                        cy = Some(y);
+                    }
+                }
+            }
+        }
+    }
+    Some(PkgMoonSpec {
+        center_x: cx?,
+        center_y: cy?,
+        radius: radius?,
     })
 }
 

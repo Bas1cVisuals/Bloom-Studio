@@ -12,7 +12,7 @@ mod vault;
 #[cfg(target_os = "windows")]
 use crate::config::shader_uri;
 use crate::config::{
-    is_builtin_protected_path, normalize_windows_path, shader_id_from_path, AppConfig, FitMode,
+    is_protected_wallpaper, normalize_windows_path, shader_id_from_path, AppConfig, FitMode,
     ShaderParams, ThemeMode, WallpaperItem, WallpaperKind,
 };
 use crate::platform::{
@@ -225,6 +225,7 @@ fn is_clock_only_patch(patch: &SettingsPatch) -> bool {
         && patch.scene_interactive.is_none()
         && patch.shader_audio_reactive.is_none()
         && patch.enable_html_pages.is_none()
+        && patch.duck_on_media.is_none()
 }
 
 fn is_volume_only_patch(patch: &SettingsPatch) -> bool {
@@ -248,6 +249,7 @@ fn is_volume_only_patch(patch: &SettingsPatch) -> bool {
         && patch.scene_interactive.is_none()
         && patch.shader_audio_reactive.is_none()
         && patch.enable_html_pages.is_none()
+        && patch.duck_on_media.is_none()
 }
 
 fn should_start_minimized(
@@ -268,6 +270,8 @@ enum ActivePlayer {
     #[cfg(target_os = "windows")]
     Shader(Box<crate::platform::ShaderWallpaperPlayer>),
     #[cfg(target_os = "windows")]
+    Ripple(Box<crate::platform::RippleWallpaperPlayer>),
+    #[cfg(target_os = "windows")]
     Package(Box<crate::platform::PkgWallpaperPlayer>),
     #[cfg(target_os = "windows")]
     Scene(Box<crate::platform::SceneWallpaperPlayer>),
@@ -279,6 +283,8 @@ impl ActivePlayer {
             Self::Video(v) => v.monitor_bounds(),
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.monitor_bounds(),
+            #[cfg(target_os = "windows")]
+            Self::Ripple(r) => r.monitor_bounds(),
             #[cfg(target_os = "windows")]
             Self::Package(pk) => pk.monitor_bounds(),
             #[cfg(target_os = "windows")]
@@ -292,6 +298,8 @@ impl ActivePlayer {
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.source_path(),
             #[cfg(target_os = "windows")]
+            Self::Ripple(r) => r.source_path(),
+            #[cfg(target_os = "windows")]
             Self::Package(pk) => pk.source_path(),
             #[cfg(target_os = "windows")]
             Self::Scene(sc) => sc.source_path(),
@@ -302,7 +310,7 @@ impl ActivePlayer {
         match self {
             Self::Video(v) => v.is_errored(),
             #[cfg(target_os = "windows")]
-            Self::Shader(_) | Self::Package(_) | Self::Scene(_) => false,
+            Self::Shader(_) | Self::Ripple(_) | Self::Package(_) | Self::Scene(_) => false,
         }
     }
 
@@ -320,7 +328,7 @@ impl ActivePlayer {
                 }
             }
             #[cfg(target_os = "windows")]
-            Self::Shader(_) | Self::Package(_) | Self::Scene(_) => false,
+            Self::Shader(_) | Self::Ripple(_) | Self::Package(_) | Self::Scene(_) => false,
         }
     }
 
@@ -328,7 +336,7 @@ impl ActivePlayer {
     fn matches_source(&self, path: &std::path::Path) -> bool {
         match self {
             Self::Video(v) => v.matches_source(path),
-            Self::Shader(_) | Self::Package(_) | Self::Scene(_) => false,
+            Self::Shader(_) | Self::Ripple(_) | Self::Package(_) | Self::Scene(_) => false,
         }
     }
 
@@ -336,7 +344,7 @@ impl ActivePlayer {
     fn as_video(&self) -> Option<&VideoWallpaperPlayer> {
         match self {
             Self::Video(v) => Some(v),
-            Self::Shader(_) | Self::Package(_) | Self::Scene(_) => None,
+            Self::Shader(_) | Self::Ripple(_) | Self::Package(_) | Self::Scene(_) => None,
         }
     }
 
@@ -354,6 +362,8 @@ impl ActivePlayer {
             #[cfg(target_os = "windows")]
             Self::Shader(_) => {}
             #[cfg(target_os = "windows")]
+            Self::Ripple(r) => r.set_fit_mode(fit_mode),
+            #[cfg(target_os = "windows")]
             Self::Package(pk) => pk.set_fit_mode(fit_mode),
             #[cfg(target_os = "windows")]
             Self::Scene(sc) => sc.set_fit_mode(fit_mode),
@@ -364,7 +374,7 @@ impl ActivePlayer {
         match self {
             Self::Video(v) => v.set_audio(muted, volume),
             #[cfg(target_os = "windows")]
-            Self::Shader(_) => {}
+            Self::Shader(_) | Self::Ripple(_) => {}
             #[cfg(target_os = "windows")]
             Self::Package(pk) => pk.set_audio(muted, volume),
             #[cfg(target_os = "windows")]
@@ -374,8 +384,12 @@ impl ActivePlayer {
 
     fn set_scene_interactive(&mut self, interactive: bool) {
         #[cfg(target_os = "windows")]
-        if let Self::Scene(sc) = self {
-            sc.set_interactive(interactive);
+        match self {
+            Self::Scene(sc) => sc.set_interactive(interactive),
+            Self::Package(pk) => pk.set_interactive(interactive),
+            Self::Ripple(r) => r.set_interactive(interactive),
+            Self::Shader(s) => s.set_interactive(interactive),
+            Self::Video(_) => {}
         }
         #[cfg(not(target_os = "windows"))]
         let _ = interactive;
@@ -385,8 +399,10 @@ impl ActivePlayer {
         #[cfg(target_os = "windows")]
         match self {
             Self::Shader(s) => s.set_audio_reactive(enabled),
+            Self::Ripple(r) => r.set_audio_reactive(enabled),
+            Self::Package(pk) => pk.set_audio_reactive(enabled),
             Self::Scene(sc) => sc.set_audio_reactive(enabled),
-            Self::Video(_) | Self::Package(_) => {}
+            Self::Video(_) => {}
         }
         #[cfg(not(target_os = "windows"))]
         let _ = enabled;
@@ -412,8 +428,10 @@ impl ActivePlayer {
         clock: &crate::config::ClockConfig,
     ) {
         #[cfg(target_os = "windows")]
-        if let Self::Shader(s) = self {
-            s.set_params(params, accent, clock);
+        match self {
+            Self::Shader(s) => s.set_params(params, accent, clock),
+            Self::Ripple(r) => r.set_params(params),
+            _ => {}
         }
         #[cfg(not(target_os = "windows"))]
         let _ = (params, accent, clock);
@@ -424,6 +442,8 @@ impl ActivePlayer {
             Self::Video(v) => v.set_paused(paused),
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.set_paused(paused),
+            #[cfg(target_os = "windows")]
+            Self::Ripple(r) => r.set_paused(paused),
             #[cfg(target_os = "windows")]
             Self::Package(pk) => pk.set_paused(paused),
             #[cfg(target_os = "windows")]
@@ -436,6 +456,8 @@ impl ActivePlayer {
             Self::Video(v) => v.tick_frame(),
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.tick_frame(),
+            #[cfg(target_os = "windows")]
+            Self::Ripple(r) => r.tick_frame(),
             #[cfg(target_os = "windows")]
             Self::Package(pk) => pk.tick_frame(),
             #[cfg(target_os = "windows")]
@@ -451,8 +473,17 @@ struct EngineState {
     players: HashMap<String, ActivePlayer>,
     #[cfg(target_os = "windows")]
     clock_overlays: HashMap<String, crate::platform::ClockOverlayPlayer>,
+    #[cfg(target_os = "windows")]
+    last_player_tick: HashMap<String, Instant>,
+    #[cfg(target_os = "windows")]
+    last_clock_tick: Instant,
+    #[cfg(target_os = "windows")]
+    monitor_hz_cache: HashMap<String, u32>,
     logged_first_frame: HashSet<String>,
     last_stats_push: Instant,
+    duck_gain: f32,
+    other_media_playing: bool,
+    last_duck_poll: Instant,
     manual_paused: bool,
     fullscreen_paused: bool,
     paused_fullscreen_monitors: HashSet<String>,
@@ -554,8 +585,17 @@ impl EngineState {
             players: HashMap::new(),
             #[cfg(target_os = "windows")]
             clock_overlays: HashMap::new(),
+            #[cfg(target_os = "windows")]
+            last_player_tick: HashMap::new(),
+            #[cfg(target_os = "windows")]
+            last_clock_tick: Instant::now(),
+            #[cfg(target_os = "windows")]
+            monitor_hz_cache: HashMap::new(),
             logged_first_frame: HashSet::new(),
             last_stats_push: Instant::now(),
+            duck_gain: 1.0,
+            other_media_playing: false,
+            last_duck_poll: Instant::now(),
             manual_paused: false,
             fullscreen_paused: false,
             paused_fullscreen_monitors: HashSet::new(),
@@ -718,10 +758,11 @@ impl EngineState {
 
         // Update unchanged live players in place (zero flicker on unaffected monitors).
         let paused = self.effective_pause_reason() != PauseReason::None;
+        let eff_vol = self.effective_volume();
         for id in &plan.keep_ids {
             if let Some(p) = self.players.get_mut(id) {
                 p.set_fit_mode(self.config.settings.fit_mode);
-                p.set_audio(self.config.settings.muted, self.config.settings.volume);
+                p.set_audio(self.config.settings.muted, eff_vol);
                 p.set_scene_interactive(self.config.settings.scene_interactive);
                 p.set_audio_reactive(self.config.settings.shader_audio_reactive);
                 p.set_shader_params(
@@ -782,11 +823,38 @@ impl EngineState {
             if let Some(mon) = mon_lookup.get(mon_id) {
                 if let Some(host) = self.host {
                     let is_pkg = crate::scene_server::is_pkg_path(path);
+                    #[cfg(target_os = "windows")]
+                    let is_ripple = crate::platform::is_ripple_path(path);
+                    #[cfg(not(target_os = "windows"))]
+                    let is_ripple = path
+                        .to_string_lossy()
+                        .to_ascii_lowercase()
+                        .ends_with(".ripple.json");
                     let is_custom_hlsl = path
                         .extension()
                         .and_then(|e| e.to_str())
                         .is_some_and(|e| e.eq_ignore_ascii_case("hlsl"));
-                    let player_res: anyhow::Result<ActivePlayer> = if is_pkg {
+                    let player_res: anyhow::Result<ActivePlayer> = if is_ripple {
+                        #[cfg(target_os = "windows")]
+                        {
+                            crate::platform::RippleWallpaperPlayer::new(
+                                host,
+                                mon,
+                                path,
+                                self.config.settings.fit_mode,
+                                self.config.settings.shader_params,
+                                self.config.settings.scene_interactive,
+                                self.config.settings.shader_audio_reactive,
+                            )
+                            .map(|r| ActivePlayer::Ripple(Box::new(r)))
+                        }
+                        #[cfg(not(target_os = "windows"))]
+                        {
+                            Err(anyhow::anyhow!(
+                                "Interactive ripple wallpapers require Windows Direct3D 11."
+                            ))
+                        }
+                    } else if is_pkg {
                         #[cfg(target_os = "windows")]
                         {
                             crate::platform::PkgWallpaperPlayer::new(
@@ -797,6 +865,8 @@ impl EngineState {
                                 self.config.settings.eco_mode,
                                 self.config.settings.muted,
                                 self.config.settings.volume,
+                                self.config.settings.scene_interactive,
+                                self.config.settings.shader_audio_reactive,
                             )
                             .map(|pk| ActivePlayer::Package(Box::new(pk)))
                         }
@@ -824,6 +894,7 @@ impl EngineState {
                                         params: self.config.settings.shader_params,
                                         accent: self.config.settings.accent,
                                         clock: &self.config.settings.clock,
+                                        interactive: self.config.settings.scene_interactive,
                                         audio_reactive: self.config.settings.shader_audio_reactive,
                                     },
                                 )
@@ -882,10 +953,17 @@ impl EngineState {
                                     s.shader_id(),
                                     s.render_mode()
                                 ),
+                                ActivePlayer::Ripple(r) => format!(
+                                    "ripple native d3d11, mode={}",
+                                    r.render_mode()
+                                ),
                                 ActivePlayer::Package(pk) => format!(
-                                    "pkg native d3d11, layers={}, vram={:.1}MB, mode={}",
+                                    "pkg native d3d11, layers={}, vram={:.1}MB, tex_cap={}x{}, plucks={}, mode={}",
                                     pk.layer_count(),
                                     pk.vram_mb(),
+                                    pk.tex_cap().0,
+                                    pk.tex_cap().1,
+                                    pk.has_plucks(),
                                     pk.render_mode()
                                 ),
                                 ActivePlayer::Scene(_) => "html page webview2".to_string(),
@@ -1135,7 +1213,13 @@ impl EngineState {
             if !p && !player.is_errored() {
                 any_running = true;
                 #[cfg(target_os = "windows")]
-                if matches!(player, ActivePlayer::Shader(_) | ActivePlayer::Scene(_)) {
+                if matches!(
+                    player,
+                    ActivePlayer::Shader(_)
+                    | ActivePlayer::Ripple(_)
+                    | ActivePlayer::Package(_)
+                    | ActivePlayer::Scene(_)
+                ) {
                     any_audio_target_running = true;
                 }
             }
@@ -1178,7 +1262,42 @@ impl EngineState {
                 }
             }
         }
-        tray.set_frame_timer(sched.frame_active, sched.frame_interval_ms);
+        #[cfg(target_os = "windows")]
+        let target_hz = if !sched.frame_active {
+            0
+        } else if self.config.settings.eco_mode {
+            30
+        } else if any_audio_target_running {
+            let mut max_hz = 60u32;
+            self.monitor_hz_cache.clear();
+            for id in self.players.keys() {
+                let hz = crate::platform::monitor_refresh_hz(id).clamp(30, 120);
+                self.monitor_hz_cache.insert(id.clone(), hz);
+                if !want_paused.get(id).copied().unwrap_or(global_pause)
+                    && matches!(
+                        self.players.get(id),
+                        Some(
+                            ActivePlayer::Shader(_)
+                                | ActivePlayer::Ripple(_)
+                                | ActivePlayer::Package(_)
+                                | ActivePlayer::Scene(_)
+                        )
+                    )
+                {
+                    max_hz = max_hz.max(hz);
+                }
+            }
+            max_hz
+        } else {
+            (1000 / sched.frame_interval_ms.max(4)).clamp(1, 60)
+        };
+        #[cfg(not(target_os = "windows"))]
+        let target_hz = if !sched.frame_active {
+            0
+        } else {
+            (1000 / sched.frame_interval_ms.max(4)).clamp(1, 60)
+        };
+        tray.set_frame_hz(sched.frame_active, target_hz);
         tray.set_watcher_timer(
             sched.watcher_active
                 || ({
@@ -1314,6 +1433,13 @@ impl EngineState {
                 p.set_audio_reactive(ar);
             }
         }
+        if let Some(dm) = patch.duck_on_media {
+            self.config.settings.duck_on_media = dm;
+            if !dm {
+                self.other_media_playing = false;
+                self.duck_gain = 1.0;
+            }
+        }
         if let Some(show_cosmic) = patch.show_cosmic {
             self.config.settings.show_cosmic = show_cosmic;
         }
@@ -1330,8 +1456,9 @@ impl EngineState {
                 0.4
             };
         }
+        let eff_vol = self.effective_volume();
         for p in self.players.values_mut() {
-            p.set_audio(self.config.settings.muted, self.config.settings.volume);
+            p.set_audio(self.config.settings.muted, eff_vol);
         }
 
         if let Some(pf) = patch.pause_on_fullscreen {
@@ -1351,7 +1478,17 @@ impl EngineState {
             }
         }
         if let Some(eco) = patch.eco_mode {
-            self.config.settings.eco_mode = eco;
+            if self.config.settings.eco_mode != eco {
+                self.config.settings.eco_mode = eco;
+                #[cfg(target_os = "windows")]
+                if self
+                    .players
+                    .values()
+                    .any(|p| matches!(p, ActivePlayer::Package(_)))
+                {
+                    reapply_monitors = true;
+                }
+            }
         }
         if let Some(sm) = patch.start_minimized {
             self.config.settings.start_minimized = sm;
@@ -1617,6 +1754,57 @@ impl EngineState {
         false
     }
 
+    fn effective_volume(&self) -> f32 {
+        let base = if self.config.settings.volume.is_finite() {
+            self.config.settings.volume.clamp(0.0, 1.0)
+        } else {
+            0.4
+        };
+        if self.config.settings.duck_on_media {
+            (base * self.duck_gain).clamp(0.0, 1.0)
+        } else {
+            base
+        }
+    }
+
+    fn update_media_ducking(&mut self) {
+        #[cfg(target_os = "windows")]
+        {
+            if !self.config.settings.duck_on_media
+                || self.config.settings.muted
+                || self.config.settings.volume <= 0.001
+                || self.players.is_empty()
+                || self.effective_pause_reason() != PauseReason::None
+            {
+                if self.duck_gain < 0.999 {
+                    self.duck_gain = 1.0;
+                    self.other_media_playing = false;
+                    let eff = self.effective_volume();
+                    for p in self.players.values_mut() {
+                        p.set_audio(self.config.settings.muted, eff);
+                    }
+                }
+                return;
+            }
+            let now = Instant::now();
+            let dt = now.saturating_duration_since(self.last_duck_poll).as_secs_f32();
+            if dt < 0.25 {
+                return;
+            }
+            self.last_duck_poll = now;
+            self.other_media_playing = crate::platform::is_other_app_playing_audio();
+            let next =
+                crate::platform::step_duck_gain(self.duck_gain, self.other_media_playing, dt);
+            if (next - self.duck_gain).abs() > 0.005 {
+                self.duck_gain = next;
+                let eff = self.effective_volume();
+                for p in self.players.values_mut() {
+                    p.set_audio(false, eff);
+                }
+            }
+        }
+    }
+
     fn resource_stats(&self) -> crate::ui::UiResourceStats {
         let ram_mb = crate::platform::current_process_ram_mb();
         #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
@@ -1627,6 +1815,8 @@ impl EngineState {
         let mut pkg_has_audio = false;
         #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
         let mut pkg_tracks = 0usize;
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+        let mut pkg_properties = Vec::new();
         let mut engine_label = "Static · 0% GPU".to_string();
 
         #[cfg(target_os = "windows")]
@@ -1643,11 +1833,20 @@ impl EngineState {
                             engine_label = "D3D11 Shader".to_string();
                         }
                     }
+                    ActivePlayer::Ripple(r) => {
+                        vram_mb += r.vram_mb();
+                        if engine_label == "Static · 0% GPU" {
+                            engine_label = "D3D11 Ripple".to_string();
+                        }
+                    }
                     ActivePlayer::Package(pk) => {
                         vram_mb += pk.vram_mb();
                         if pk.has_audio() {
                             pkg_has_audio = true;
                             pkg_tracks = pkg_tracks.max(pk.track_count());
+                        }
+                        if pkg_properties.is_empty() {
+                            pkg_properties = pk.properties().to_vec();
                         }
                         engine_label = "Native .pkg".to_string();
                     }
@@ -1663,13 +1862,35 @@ impl EngineState {
             engine_label = "Native Live".to_string();
         }
 
-        let resolution_label = self
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+        let mut pkg_eco_capped = false;
+        #[cfg(target_os = "windows")]
+        for p in self.players.values() {
+            if let ActivePlayer::Package(pk) = p {
+                if pk.is_eco_capped() {
+                    pkg_eco_capped = true;
+                }
+            }
+        }
+        let mut resolution_label = self
             .monitors
             .iter()
-            .find(|m| m.is_primary)
+            .filter(|m| {
+                self.players.contains_key(&m.id)
+            })
+            .max_by_key(|m| (m.width as u64) * (m.height as u64))
+            .or_else(|| {
+                self.monitors
+                    .iter()
+                    .max_by_key(|m| (m.width as u64) * (m.height as u64))
+            })
+            .or_else(|| self.monitors.iter().find(|m| m.is_primary))
             .or_else(|| self.monitors.first())
             .map(|m| format!("{}×{}", m.width, m.height))
             .unwrap_or_default();
+        if pkg_eco_capped && !resolution_label.is_empty() {
+            resolution_label.push_str(" (Eco 1080p)");
+        }
 
         crate::ui::UiResourceStats {
             ram_mb,
@@ -1679,6 +1900,7 @@ impl EngineState {
             browser_procs,
             pkg_has_audio,
             pkg_tracks,
+            pkg_properties,
         }
     }
 
@@ -2124,7 +2346,7 @@ fn main() {
                     let is_builtin = st
                         .config
                         .find_wallpaper(&id)
-                        .is_some_and(|w| is_builtin_protected_path(&w.path));
+                        .is_some_and(is_protected_wallpaper);
                     if is_builtin {
                         return;
                     }
@@ -2200,9 +2422,30 @@ fn main() {
                             let EngineState {
                                 players,
                                 logged_first_frame,
+                                #[cfg(target_os = "windows")]
+                                last_player_tick,
+                                #[cfg(target_os = "windows")]
+                                monitor_hz_cache,
                                 ..
                             } = &mut *st;
+                            let tick_now = Instant::now();
                             for (mon_id, player) in players.iter_mut() {
+                                #[cfg(target_os = "windows")]
+                                {
+                                    let mon_hz = monitor_hz_cache.get(mon_id).copied().unwrap_or(60);
+                                    if mon_hz < 120 {
+                                        let min_gap = Duration::from_micros(
+                                            (1_000_000u64 / mon_hz.max(30) as u64).saturating_sub(1500),
+                                        );
+                                        if last_player_tick
+                                            .get(mon_id)
+                                            .is_some_and(|t| tick_now.duration_since(*t) < min_gap)
+                                        {
+                                            continue;
+                                        }
+                                    }
+                                    last_player_tick.insert(mon_id.clone(), tick_now);
+                                }
                                 match player.tick_frame() {
                                     TickOutcome::DeviceLost(hr) => {
                                         device_lost_hr = Some(hr);
@@ -2226,10 +2469,16 @@ fn main() {
                                 }
                             }
                             #[cfg(target_os = "windows")]
-                            for ov in st.clock_overlays.values_mut() {
-                                if let TickOutcome::DeviceLost(hr) = ov.tick_frame() {
-                                    device_lost_hr = Some(hr);
-                                    break;
+                            if !st.clock_overlays.is_empty()
+                                && tick_now.duration_since(st.last_clock_tick)
+                                    >= Duration::from_millis(32)
+                            {
+                                st.last_clock_tick = tick_now;
+                                for ov in st.clock_overlays.values_mut() {
+                                    if let TickOutcome::DeviceLost(hr) = ov.tick_frame() {
+                                        device_lost_hr = Some(hr);
+                                        break;
+                                    }
                                 }
                             }
                         }
@@ -2242,6 +2491,7 @@ fn main() {
                                 ui.push_stats(&st.resource_stats());
                             }
                         }
+                        st.update_media_ducking();
 
                         if let Some(hr) = device_lost_hr {
                             st.handle_device_lost(hr, &tray);
@@ -2641,7 +2891,7 @@ fn main() {
                     let is_builtin = st
                         .config
                         .find_wallpaper(&id)
-                        .is_some_and(|w| is_builtin_protected_path(&w.path));
+                        .is_some_and(is_protected_wallpaper);
                     if is_builtin {
                         return;
                     }

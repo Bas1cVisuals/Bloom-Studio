@@ -38,6 +38,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-binaries
+          if-no-files-found: error
           path: |
             BloomStudio-Setup-x86_64.exe
             BloomStudio-Setup-arm64.exe
@@ -89,6 +90,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64-binary
+          if-no-files-found: error
           path: |
             boom-studio-linux-x86_64.tar.gz
             boom-studio_*_amd64.deb
@@ -138,14 +140,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux-arm64-binary
+          if-no-files-found: error
           path: |
             boom-studio-linux-arm64.tar.gz
             boom-studio_*_arm64.deb
 
   build-macos-arm64:
     runs-on: macos-latest
-    timeout-minutes: 10
-    continue-on-error: true
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -178,6 +180,8 @@ jobs:
             <string>boom-studio</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>12.0</string>
             <key>NSHighResolutionCapable</key>
             <true/>
           </dict>
@@ -188,8 +192,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: macos-arm64-binary
+          if-no-files-found: error
           path: |
-            BoomStudio-macOS-arm64.dmg
+            BloomStudio-macOS-arm64.dmg
             boom-studio-macos-arm64.tar.gz
 
   publish:
@@ -230,13 +235,13 @@ jobs:
           | **Ubuntu / Debian / Raspberry Pi OS** | \`ARM64\` | \`boom-studio_${VER}_arm64.deb\` | \`boom-studio-linux-arm64.tar.gz\` |
           | **macOS** | \`ARM64\` (Apple Silicon) | \`BloomStudio-macOS-arm64.dmg\` | \`boom-studio-macos-arm64.tar.gz\` |
 
-          ### Highlights
-          - **Zero-Stroke Tonal Studio UI & Live Telemetry** — Borderless Obsidian / Ceramic themes, 5 harmonized accents, crisp dark/light instant switching, async coalesced config saves, live RAM/VRAM/browser-process pill while Studio is open, and an interactive **How It Works** setup guide.
-          - **Native `.pkg` Scene Renderer (Windows, Zero Chromium)** — Streaming `PKGV00xx` reader with pure-Rust LZ4/TEX decoding, display-native VRAM scaling (`720p`–`4K`), `MDLV0023` GPU cloth/hair sway, WE-GLSL → HLSL shader transpilation, and native in-memory `.ogg`/`.mp3`/`.wav` audio via Media Foundation. *(Optional WebView2 **HTML Pages** mode stays OFF by default.)*
-          - **12 Native D3D11 HLSL Shaders (Windows)** — Procedural wallpapers with live Speed, Glow, Hue, Accent sync, custom `.hlsl` sideloading, and opt-in WASAPI audio reactivity (zero forced mouse glow).
-          - **Universal Clock Studio (Every Style)** — Side-by-side split layout with pinned `16:9` drag preview, 4 SDF faces (`Quartz`, `Tube`, `Matrix 5×7`, `Analog`) + **System Font** atlas picker, inline inside Shaders and via a transparent DirectComposition GPU overlay on Static, Live, Packages, and HTML Pages.
-          - **Encrypted Cosmic Vault (`1K / 2K / 4K`)** — Optional per-tier cached in-house live wallpapers decrypted in memory with no raw `.mp4` files written to disk.
-          - **Scenes, Playlists & Power Discipline** — Saved scenes, timed/shuffle/wake playlist rotation, day/night scheduling, per-monitor fullscreen pause, opt-in global shortcuts (`Ctrl+Alt+Shift + P/N/M/E`), and signed SHA-256 auto-updates.
+          ### What's New in ${GITHUB_REF_NAME} (Hotfixes & New Features)
+          - **High-Hz Frame Pacing & Smoothness** — Upgraded Windows pacing to \`CreateWaitableTimerExW\` (\`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION\`) capped per monitor refresh rate (up to \`120 Hz\`, \`0%\` CPU when parked, no burst catch-up ticks) plus \`D3D11_USAGE_DYNAMIC\` (\`Map(WRITE_DISCARD)\`) constant buffers.
+          - **Interactive Water-Ripple & Living-Pond Engine (\`.ripple.json\`)** — Pure-Rust D3D11 2-pass renderer (\`ripple_player.rs\`) supporting up to 12 expanding concentric ripples, ambient waves, caustics, smooth Catmull-Rom swimming sprite loops (S-curve tail wave, 5-tap blurred underwater shadows, crest glints, tap-to-scatter), spring-driven floating lily pads / lotus blooms / aquatic plants (\`pad\`, \`lotus\`, \`bud\`, \`plant\`), bare-desktop mouse tap/glide, and WASAPI audio-reactive bass ripples. *(Pair your own local artwork + \`.ripple.json\` sidecar — zero copyrighted media bundled.)*
+          - **Native \`.pkg\` Engine Upgrades (100% Sideload-Only)** — Added generic \`MDLS0004\` GPU bone skinning + cloth/hair spring solver (\`pkg_bones.rs\`, static rest-mesh fallback on malformed rigs, zero heap allocs/frame), exact 19-string physics sweep (\`pkg_physics.rs\`), modularized renderer/preview (\`pkg_player.rs\`, \`pkg_preview.rs\`), particle foundation (\`pkg_particles.rs\`), and expanded in-memory audio pipeline (\`pkg_audio.rs\`). **No \`.pkg\` archives are bundled.**
+          - **Clock Studio Custom Hex Color & Optimizations** — Added native zero-stroke \`<input type="color">\` picker + uppercase hex readout with perceptual auto-contrast (\`u_clock_rgb\`), rAF-throttled live updates, cached RTV, and tight bounding-box early-out.
+          - **Mouse On/Off Gating & Pinned Shader Protection** — Always-visible **Mouse interaction** toggle + top-bar **\`Mouse On\` / \`Mouse Off\`** button across Packages, Shaders, and HTML Pages; skips \`GetCursorPos\` completely when Off and restricts hover to bare desktop only (150 ms cached \`WindowFromPoint\`). Pinned \`ripple_*\` shader entries stay protected under **Shaders** (no \`×\` delete button).
+          - **Cross-Platform CI & macOS \`.dmg\` Packaging Fix** — Fixed the \`BloomStudio-macOS-arm64.dmg\` upload-artifact typo that dropped the \`.dmg\` in earlier releases, added \`if-no-files-found: error\` across all release artifact uploads, added \`LSMinimumSystemVersion\` (\`12.0\`), cleaned up non-Windows warnings/clippy lints, and enabled \`macos-arm64\` in CI on every push and PR.
 
           > **SmartScreen note:** New unsigned indie installers may show *"Windows protected your PC"* — click **More info → Run anyway**, or verify files against \`SHA256SUMS.txt\`.
           EOF

@@ -122,6 +122,11 @@ pub fn is_builtin_protected_path(path: &Path) -> bool {
     crate::vault::is_vault_path(path) || is_shader_path(path)
 }
 
+pub fn is_protected_wallpaper(item: &WallpaperItem) -> bool {
+    is_builtin_protected_path(&item.path)
+        || (item.kind == WallpaperKind::Shader && item.id.starts_with("ripple_"))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WallpaperKind {
@@ -134,6 +139,10 @@ pub enum WallpaperKind {
 
 impl WallpaperKind {
     pub fn from_path(path: &Path) -> Option<Self> {
+        let lower = path.to_string_lossy().to_ascii_lowercase();
+        if lower.ends_with(".ripple.json") {
+            return Some(Self::Shader);
+        }
         let ext = path.extension()?.to_str()?.to_ascii_lowercase();
         match ext.as_str() {
             "png" | "jpg" | "jpeg" | "webp" | "bmp" => Some(Self::Static),
@@ -225,6 +234,7 @@ pub enum ClockColorMode {
     Accent,
     Warm,
     Dark,
+    Custom,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -276,6 +286,40 @@ fn default_clock_font_weight() -> u16 {
     300
 }
 
+fn default_clock_custom_color() -> String {
+    "#38bdf8".to_string()
+}
+
+/// Strictly validates and normalizes a `#rrggbb` (or `#rgb`) hex color string.
+/// Falls back to `#38bdf8` on invalid input.
+pub fn sanitize_hex_color(raw: &str) -> String {
+    let s = raw.trim().trim_start_matches('#');
+    if s.len() == 3 && s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        let mut out = String::with_capacity(7);
+        out.push('#');
+        for b in s.bytes() {
+            let ch = (b as char).to_ascii_lowercase();
+            out.push(ch);
+            out.push(ch);
+        }
+        return out;
+    }
+    if s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return format!("#{}", s.to_ascii_lowercase());
+    }
+    default_clock_custom_color()
+}
+
+/// Parses a `#rrggbb` hex string into normalized linear-ish `[r, g, b]` in `0.0..=1.0`.
+pub fn parse_hex_rgb(raw: &str) -> [f32; 3] {
+    let clean = sanitize_hex_color(raw);
+    let h = &clean[1..];
+    let r = u8::from_str_radix(&h[0..2], 16).unwrap_or(0x38) as f32 / 255.0;
+    let g = u8::from_str_radix(&h[2..4], 16).unwrap_or(0xbd) as f32 / 255.0;
+    let b = u8::from_str_radix(&h[4..6], 16).unwrap_or(0xf8) as f32 / 255.0;
+    [r, g, b]
+}
+
 pub fn sanitize_font_family(raw: &str) -> String {
     let cleaned: String = raw
         .trim()
@@ -324,6 +368,8 @@ pub struct ClockConfig {
     #[serde(default = "default_clock_ghost")]
     pub ghost: f32,
     pub color: ClockColorMode,
+    #[serde(default = "default_clock_custom_color")]
+    pub custom_color: String,
     #[serde(default = "default_clock_font_family")]
     pub font_family: String,
     #[serde(default = "default_clock_font_weight")]
@@ -352,6 +398,7 @@ impl Default for ClockConfig {
             slant: 0.0,
             ghost: 0.0,
             color: ClockColorMode::White,
+            custom_color: default_clock_custom_color(),
             font_family: default_clock_font_family(),
             font_weight: default_clock_font_weight(),
         }
@@ -376,6 +423,7 @@ impl ClockConfig {
         self.spacing = clamp_finite(self.spacing, 0.7, 1.5, 1.0);
         self.slant = clamp_finite(self.slant, 0.0, 0.32, 0.0);
         self.ghost = clamp_finite(self.ghost, 0.0, 0.35, 0.0);
+        self.custom_color = sanitize_hex_color(&self.custom_color);
         self.font_family = sanitize_font_family(&self.font_family);
         self.font_weight = ((self.font_weight.clamp(100, 900) + 50) / 100) * 100;
         self
@@ -487,6 +535,8 @@ pub struct Settings {
     pub shader_audio_reactive: bool,
     #[serde(default)]
     pub enable_html_pages: bool,
+    #[serde(default = "default_true")]
+    pub duck_on_media: bool,
 }
 
 impl Default for Settings {
@@ -512,6 +562,7 @@ impl Default for Settings {
             scene_interactive: true,
             shader_audio_reactive: false,
             enable_html_pages: false,
+            duck_on_media: true,
         }
     }
 }
@@ -913,8 +964,8 @@ impl AppConfig {
 
     pub fn remove_wallpaper(&mut self, id: &str) -> bool {
         if let Some(item) = self.wallpapers.iter().find(|w| w.id == id) {
-            // In-house vault & built-in shader wallpapers are protected and cannot be removed.
-            if is_builtin_protected_path(&item.path) {
+            // In-house vault, built-in shader & pinned ripple wallpapers are protected and cannot be removed.
+            if is_protected_wallpaper(item) {
                 return false;
             }
             if let Some(thumb) = &item.thumb_path {
@@ -967,7 +1018,7 @@ impl AppConfig {
         new_path: PathBuf,
     ) -> std::result::Result<(PathBuf, WallpaperKind), String> {
         if let Some(existing) = self.wallpapers.iter().find(|w| w.id == id) {
-            if is_builtin_protected_path(&existing.path) {
+            if is_protected_wallpaper(existing) {
                 return Err(
                     "Built-in wallpapers are protected and cannot be relocated.".to_string(),
                 );
@@ -1307,6 +1358,16 @@ mod tests {
         assert!(!cfg.remove_wallpaper("shader_aurora_silk"));
         assert!(!AppConfig::is_item_missing(&cfg.wallpapers[0]));
 
+        cfg.wallpapers.push(WallpaperItem {
+            id: "ripple_sample_pond".into(),
+            name: "Sample Pond".into(),
+            path: PathBuf::from("sample.ripple.json"),
+            kind: WallpaperKind::Shader,
+            thumb_path: None,
+            added_at: 0,
+        });
+        assert!(!cfg.remove_wallpaper("ripple_sample_pond"));
+
         let clamped = ShaderParams {
             speed: 99.0,
             intensity: -2.0,
@@ -1339,6 +1400,7 @@ mod tests {
             slant: 5.0,
             ghost: 2.0,
             color: ClockColorMode::Accent,
+            custom_color: "#F0A".to_string(),
             font_family: "  Consolas \n ".to_string(),
             font_weight: 340,
         }
@@ -1352,6 +1414,10 @@ mod tests {
         assert_eq!(clock.spacing, 0.7);
         assert_eq!(clock.slant, 0.32);
         assert_eq!(clock.ghost, 0.35);
+        assert_eq!(clock.custom_color, "#ff00aa");
+        assert_eq!(sanitize_hex_color("bad-value"), "#38bdf8");
+        let rgb = parse_hex_rgb("#ff8000");
+        assert!((rgb[0] - 1.0).abs() < 1e-4 && (rgb[1] - 0.502).abs() < 1e-2 && rgb[2] < 1e-4);
         assert_eq!(clock.font_family, "Consolas");
         assert_eq!(clock.font_weight, 300);
     }

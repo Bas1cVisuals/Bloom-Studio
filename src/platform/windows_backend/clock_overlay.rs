@@ -3,8 +3,8 @@ use crate::platform::windows_backend::player::{
     create_d3d11_device, create_host_window, is_dxgi_device_lost_hr, OwnedHwnd,
 };
 use crate::platform::windows_backend::shader::{
-    build_font_atlas, compile_hlsl, create_constant_buffer, local_clock_vec4, FontAtlas,
-    ShaderConstants, DEFAULT_FONT_ADV, HLSL_CLOCK_POST, HLSL_COMMON, VS_SRC,
+    build_font_atlas, compile_hlsl, create_constant_buffer, local_clock_vec4, upload_shader_cb,
+    FontAtlas, ShaderConstants, DEFAULT_FONT_ADV, HLSL_CLOCK_POST, HLSL_COMMON, VS_SRC,
 };
 use crate::platform::windows_backend::{attach_to_desktop, DesktopHost};
 use crate::platform::{MonitorInfo, TickOutcome};
@@ -42,13 +42,21 @@ fn overlay_ps_source() -> String {
     let clock_fn = HLSL_CLOCK_POST.replace(
         "float4 ps_main(VSOut inp) : SV_Target {\n    float4 bg = bloom_bg_main(inp);\n    return apply_sdf_clock(bg, inp.uv);\n}",
         r#"float4 ps_main(VSOut inp) : SV_Target {
-    // Fast bounding-box early-out skips ~85-95% of pixels outside the clock & glow halo.
-    if (u_clock_opt.x < 0.5) {
+    // Fast aspect-aware bounding-box early-out skips ~88-96% of pixels outside the clock & halo.
+    if (u_clock_opt.x < 0.5 || u_clock_pos.w <= 0.001) {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
     float sz = max(u_clock_pos.z, 0.35);
+    float aspect = u_res.x / max(u_res.y, 1.0);
+    int face = (int)floor(u_clock_style.z + 0.5);
+    bool show_sec = u_clock_opt.z > 0.5;
+    float gap_scale = clamp(u_clock_tune.y, 0.7, 1.5);
     float2 d = abs(inp.uv - u_clock_pos.xy);
-    if (d.x > 0.48 * sz + 0.14 || d.y > 0.36 * sz + 0.12) {
+    float max_dy = (face == 3) ? (0.34 * sz) : (0.14 * sz + 0.06);
+    float max_dx = (face == 3)
+        ? (0.34 * sz / max(aspect, 0.5))
+        : (((show_sec ? 0.36 : 0.25) * sz * (0.78 + 0.32 * gap_scale) + 0.08) / max(aspect * 0.58, 0.6));
+    if (d.x > max_dx || d.y > max_dy) {
         return float4(0.0, 0.0, 0.0, 0.0);
     }
     // Evaluate over black and white backgrounds so alpha + premultiplied glow extract identically
@@ -119,15 +127,17 @@ pub struct ClockOverlayPlayer {
     target_h: u32,
     d3d_device: ID3D11Device,
     context: ID3D11DeviceContext,
-    vs: ID3D11VertexShader,
-    ps: ID3D11PixelShader,
+    _vs: ID3D11VertexShader,
+    _ps: ID3D11PixelShader,
     cb: ID3D11Buffer,
     swap_chain: IDXGISwapChain1,
+    cached_rtv: Option<ID3D11RenderTargetView>,
     _dcomp: AlphaDComp,
     hwnd: OwnedHwnd,
     accent: AccentMode,
     clock: ClockConfig,
     font_atlas: Option<FontAtlas>,
+    atlas_dirty: bool,
     paused: bool,
     force_one_frame: bool,
     last_render_at: Instant,
@@ -200,6 +210,21 @@ impl ClockOverlayPlayer {
         let cb = create_constant_buffer(&d3d_device, &init_cb)?;
         let (swap_chain, dcomp) =
             create_alpha_dcomp_swapchain(&d3d_device, hwnd.raw(), target_w, target_h)?;
+        let vp = D3D11_VIEWPORT {
+            TopLeftX: 0.0,
+            TopLeftY: 0.0,
+            Width: target_w as f32,
+            Height: target_h as f32,
+            MinDepth: 0.0,
+            MaxDepth: 1.0,
+        };
+        unsafe {
+            context.RSSetViewports(Some(&[vp]));
+            context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            context.VSSetShader(&vs, None);
+            context.PSSetShader(&ps, None);
+            context.PSSetConstantBuffers(0, Some(&[Some(cb.clone())]));
+        }
 
         Ok(Self {
             monitor_bounds: (monitor.left, monitor.top, monitor.width, monitor.height),
@@ -207,15 +232,17 @@ impl ClockOverlayPlayer {
             target_h,
             d3d_device,
             context,
-            vs,
-            ps,
+            _vs: vs,
+            _ps: ps,
             cb,
             swap_chain,
+            cached_rtv: None,
             _dcomp: dcomp,
             hwnd,
             accent,
             clock: clean_clock,
             font_atlas,
+            atlas_dirty: true,
             paused: false,
             force_one_frame: true,
             last_render_at: Instant::now() - Duration::from_secs(10),
@@ -253,8 +280,10 @@ impl ClockOverlayPlayer {
             if need_atlas {
                 self.font_atlas =
                     build_font_atlas(&self.d3d_device, &clean.font_family, clean.font_weight).ok();
-            } else if clean.style != ClockStyle::Font {
+                self.atlas_dirty = true;
+            } else if clean.style != ClockStyle::Font && self.font_atlas.is_some() {
                 self.font_atlas = None;
+                self.atlas_dirty = true;
             }
             self.accent = accent;
             self.clock = clean;
@@ -292,28 +321,31 @@ impl ClockOverlayPlayer {
         }
 
         unsafe {
-            let backbuffer: ID3D11Texture2D = match self.swap_chain.GetBuffer(0) {
-                Ok(bb) => bb,
-                Err(e) => {
+            if self.cached_rtv.is_none() {
+                let backbuffer: ID3D11Texture2D = match self.swap_chain.GetBuffer(0) {
+                    Ok(bb) => bb,
+                    Err(e) => {
+                        let hr = e.code().0;
+                        if is_dxgi_device_lost_hr(hr) {
+                            return TickOutcome::DeviceLost(hr);
+                        }
+                        return TickOutcome::Skipped;
+                    }
+                };
+                let mut rtv: Option<ID3D11RenderTargetView> = None;
+                if let Err(e) = self
+                    .d3d_device
+                    .CreateRenderTargetView(&backbuffer, None, Some(&mut rtv))
+                {
                     let hr = e.code().0;
                     if is_dxgi_device_lost_hr(hr) {
                         return TickOutcome::DeviceLost(hr);
                     }
                     return TickOutcome::Skipped;
                 }
-            };
-            let mut rtv: Option<ID3D11RenderTargetView> = None;
-            if let Err(e) = self
-                .d3d_device
-                .CreateRenderTargetView(&backbuffer, None, Some(&mut rtv))
-            {
-                let hr = e.code().0;
-                if is_dxgi_device_lost_hr(hr) {
-                    return TickOutcome::DeviceLost(hr);
-                }
-                return TickOutcome::Skipped;
+                self.cached_rtv = rtv;
             }
-            let Some(rtv) = rtv else {
+            let Some(rtv) = self.cached_rtv.as_ref() else {
                 return TickOutcome::Skipped;
             };
 
@@ -333,38 +365,28 @@ impl ClockOverlayPlayer {
                 [-1.0; 4],
                 [0.0; 4],
             );
-            self.context
-                .UpdateSubresource(&self.cb, 0, None, &constants as *const _ as *const _, 0, 0);
+            upload_shader_cb(&self.context, &self.cb, &constants);
 
-            let vp = D3D11_VIEWPORT {
-                TopLeftX: 0.0,
-                TopLeftY: 0.0,
-                Width: self.target_w as f32,
-                Height: self.target_h as f32,
-                MinDepth: 0.0,
-                MaxDepth: 1.0,
-            };
             self.context
-                .ClearRenderTargetView(&rtv, &[0.0, 0.0, 0.0, 0.0]);
-            self.context.RSSetViewports(Some(&[vp]));
+                .ClearRenderTargetView(rtv, &[0.0, 0.0, 0.0, 0.0]);
             self.context
-                .OMSetRenderTargets(Some(&[Some(rtv)]), None);
-            self.context
-                .IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            self.context.VSSetShader(&self.vs, None);
-            self.context.PSSetShader(&self.ps, None);
-            self.context
-                .PSSetConstantBuffers(0, Some(&[Some(self.cb.clone())]));
-            if let Some(atlas) = &self.font_atlas {
-                self.context
-                    .PSSetShaderResources(0, Some(&[Some(atlas.srv.clone())]));
-                self.context
-                    .PSSetSamplers(0, Some(&[Some(atlas.sampler.clone())]));
+                .OMSetRenderTargets(Some(&[Some(rtv.clone())]), None);
+            if self.atlas_dirty {
+                if let Some(atlas) = &self.font_atlas {
+                    self.context
+                        .PSSetShaderResources(0, Some(&[Some(atlas.srv.clone())]));
+                    self.context
+                        .PSSetSamplers(0, Some(&[Some(atlas.sampler.clone())]));
+                } else {
+                    self.context.PSSetShaderResources(0, Some(&[None]));
+                }
+                self.atlas_dirty = false;
             }
             self.context.Draw(3, 0);
 
             let hr = self.swap_chain.Present(0, DXGI_PRESENT_DO_NOT_WAIT);
             if hr.is_err() && hr != DXGI_ERROR_WAS_STILL_DRAWING {
+                self.cached_rtv = None;
                 if is_dxgi_device_lost_hr(hr.0) {
                     return TickOutcome::DeviceLost(hr.0);
                 }

@@ -1,6 +1,10 @@
 /target/
 /*.exe
 *.bpk
+*.pkg
+*.pdb
+*.ripple.json
+koi_pond/
 **/*.rs.bk
 *.log
 *.tmp

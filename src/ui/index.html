@@ -170,11 +170,11 @@
                   <button id="scene-track-btn" type="button" class="glass-btn hidden" title="Cycle scene background music track">
                     <span>Track</span>
                   </button>
-                  <button id="scene-interactive-btn" type="button" class="glass-btn hidden" title="Forward desktop cursor &amp; clicks to active scene">
+                  <button id="scene-interactive-btn" type="button" class="glass-btn hidden" title="Toggle desktop mouse interaction for active wallpaper">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M4 4l7.07 17 2.51-7.39L21 11.07Z"></path>
                     </svg>
-                    <span id="scene-interactive-label">Cursor</span>
+                    <span id="scene-interactive-label">Mouse On</span>
                   </button>
                   <button id="clear-btn" class="glass-btn" title="Stop live wallpaper" aria-label="Stop live wallpaper">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -418,8 +418,8 @@
 
               <label id="setting-row-eco" class="setting-row">
                 <div>
-                  <div class="setting-title">Eco frame cap (30 FPS)</div>
-                  <div id="eco-desc" class="setting-desc">Halves desktop composition wakeups for ultra-low CPU &amp; battery use</div>
+                  <div class="setting-title">Eco mode (30 FPS)</div>
+                  <div id="eco-desc" class="setting-desc">Caps playback to 30 FPS and limits .pkg textures to 1080p for lower power &amp; VRAM</div>
                 </div>
                 <input type="checkbox" id="opt-eco" class="toggle" />
               </label>
@@ -432,10 +432,10 @@
                 <input type="checkbox" id="opt-html-pages" class="toggle" />
               </label>
 
-              <label id="setting-row-scene-interactive" class="setting-row hidden">
+              <label id="setting-row-scene-interactive" class="setting-row">
                 <div>
-                  <div class="setting-title">HTML page cursor input</div>
-                  <div class="setting-desc">Forward mouse hover and clicks on bare desktop to active HTML Pages</div>
+                  <div class="setting-title">Mouse interaction</div>
+                  <div class="setting-desc">React to desktop cursor hover, clicks, and drags on Packages, Shaders, and HTML Pages (ignores mouse over other apps)</div>
                 </div>
                 <input type="checkbox" id="opt-scene-interactive" class="toggle" />
               </label>
@@ -446,6 +446,14 @@
                   <div class="setting-desc">Low-overhead WASAPI loopback bass/mid/treble feed (runs only while active)</div>
                 </div>
                 <input type="checkbox" id="opt-audio-reactive" class="toggle" />
+              </label>
+
+              <label id="setting-row-duck-media" class="setting-row">
+                <div>
+                  <div class="setting-title">Duck wallpaper audio on media</div>
+                  <div class="setting-desc">Smoothly lowers wallpaper music when Spotify, browsers, or games play audio</div>
+                </div>
+                <input type="checkbox" id="opt-duck-media" class="toggle" />
               </label>
 
               <div class="setting-row">
@@ -776,13 +784,20 @@
               <div class="setting-row">
                 <div>
                   <div class="setting-title">Color tone</div>
-                  <div class="setting-desc">Match your shader mood or sync with studio accent</div>
+                  <div class="setting-desc">Pick a preset tone or any custom ink color</div>
                 </div>
-                <div class="segmented">
-                  <button type="button" class="seg-btn clock-color-opt" data-clock-color="white">White</button>
-                  <button type="button" class="seg-btn clock-color-opt" data-clock-color="accent">Accent</button>
-                  <button type="button" class="seg-btn clock-color-opt" data-clock-color="warm">Warm</button>
-                  <button type="button" class="seg-btn clock-color-opt" data-clock-color="dark">Dark</button>
+                <div class="clock-color-controls">
+                  <div class="segmented">
+                    <button type="button" class="seg-btn clock-color-opt" data-clock-color="white">White</button>
+                    <button type="button" class="seg-btn clock-color-opt" data-clock-color="accent">Accent</button>
+                    <button type="button" class="seg-btn clock-color-opt" data-clock-color="warm">Warm</button>
+                    <button type="button" class="seg-btn clock-color-opt" data-clock-color="dark">Dark</button>
+                    <button type="button" class="seg-btn clock-color-opt" data-clock-color="custom">Custom</button>
+                  </div>
+                  <label id="clock-custom-color-wrap" class="clock-color-picker-wrap hidden" title="Choose custom time color">
+                    <input type="color" id="opt-clock-custom-color" class="clock-color-swatch" value="#38bdf8" aria-label="Custom clock color" />
+                    <span id="val-clock-custom-color" class="clock-color-hex">#38BDF8</span>
+                  </label>
                 </div>
               </div>
 
@@ -1027,7 +1042,7 @@
                 <span class="ob-w lit">Hello.</span>
                 <span class="ob-w w2">Welcome to</span>
                 <span class="ob-w w3">Bloom Studio.</span><br />
-                <span class="ob-w dim w4">v3.1.0 · ~2.4 MB native Rust.</span>
+                <span class="ob-w dim w4">v3.1.1 · ~2.6 MB native Rust.</span>
                 <span class="ob-w dim w5">Zero browser bloat.</span>
               </h1>
               <p class="ob-intro-sub ob-r d4">Multi-monitor live wallpapers that pause for games, save battery, and unload completely when closed.</p>

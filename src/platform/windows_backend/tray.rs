@@ -2,6 +2,8 @@ use crate::platform::windows_backend::to_wide;
 use crate::platform::{PlatformEvent, TrayStateSnapshot};
 use anyhow::Result;
 use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -13,6 +15,11 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::RemoteDesktop::{
     WTSRegisterSessionNotification, WTSUnRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
 };
+use windows::Win32::System::Threading::{
+    CreateWaitableTimerExW, SetWaitableTimer, WaitForSingleObject,
+    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS,
+};
+use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
@@ -66,11 +73,18 @@ thread_local! {
     static LAST_HOOK_EMIT: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
+struct FramePacerState {
+    active: bool,
+    hz: u32,
+    stop: bool,
+}
+
 struct TrayContext {
     callback: Box<dyn Fn(PlatformEvent)>,
     state_fn: Box<dyn Fn() -> TrayStateSnapshot>,
     taskbar_created_msg: u32,
     hicon: HICON,
+    frame_tick_pending: Arc<AtomicBool>,
 }
 
 pub struct TrayHost {
@@ -79,6 +93,9 @@ pub struct TrayHost {
     hook_fg: HWINEVENTHOOK,
     hook_loc: HWINEVENTHOOK,
     hotkeys_enabled: bool,
+    pacer: Arc<(Mutex<FramePacerState>, Condvar)>,
+    frame_tick_pending: Arc<AtomicBool>,
+    pacer_thread: Option<std::thread::JoinHandle<()>>,
 }
 
 unsafe extern "system" fn win_event_proc(
@@ -123,6 +140,96 @@ unsafe extern "system" fn win_event_proc(
 }
 
 const WM_FULLSCREEN_HOOK: u32 = WM_APP + 11;
+const WM_HIGH_RES_FRAME_TICK: u32 = WM_APP + 12;
+
+fn spawn_frame_pacer(
+    hwnd_raw: isize,
+    pacer: Arc<(Mutex<FramePacerState>, Condvar)>,
+    tick_pending: Arc<AtomicBool>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        // High-resolution waitable timer (~0.5 ms accuracy on Win10 1803+/11 without global timeBeginPeriod).
+        let timer = unsafe {
+            CreateWaitableTimerExW(
+                None,
+                PCWSTR::null(),
+                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                TIMER_ALL_ACCESS.0,
+            )
+            .or_else(|_| {
+                CreateWaitableTimerExW(None, PCWSTR::null(), 0, TIMER_ALL_ACCESS.0)
+            })
+            .ok()
+            .filter(|h| !h.is_invalid() && !h.0.is_null())
+        };
+
+        let mut active_hz = 0u32;
+        let mut next_deadline = Instant::now();
+
+        loop {
+            let hz = {
+                let (lock, cv) = &*pacer;
+                let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
+                while !st.stop && (!st.active || st.hz <= 33) {
+                    active_hz = 0;
+                    st = cv.wait(st).unwrap_or_else(|e| e.into_inner());
+                }
+                if st.stop {
+                    break;
+                }
+                st.hz.clamp(34, 120)
+            };
+
+            let period = Duration::from_nanos(1_000_000_000u64 / hz as u64);
+            let now = Instant::now();
+            if hz != active_hz || now >= next_deadline {
+                active_hz = hz;
+                next_deadline = now + period;
+            }
+
+            let rem = next_deadline.saturating_duration_since(now);
+            if !rem.is_zero() {
+                if let Some(h) = timer {
+                    let due_100ns = -((rem.as_nanos() / 100).max(1) as i64);
+                    unsafe {
+                        if SetWaitableTimer(h, &due_100ns, 0, None, None, false).is_ok() {
+                            let _ = WaitForSingleObject(h, 250);
+                        } else {
+                            std::thread::sleep(rem.min(Duration::from_millis(16)));
+                        }
+                    }
+                } else {
+                    std::thread::sleep(rem.min(Duration::from_millis(16)));
+                }
+            }
+            next_deadline += period;
+
+            let still_active = {
+                let st = pacer.0.lock().unwrap_or_else(|e| e.into_inner());
+                !st.stop && st.active && st.hz > 33
+            };
+            if still_active && !tick_pending.swap(true, Ordering::AcqRel) {
+                let ok = unsafe {
+                    PostMessageW(
+                        HWND(hwnd_raw as *mut _),
+                        WM_HIGH_RES_FRAME_TICK,
+                        WPARAM(0),
+                        LPARAM(0),
+                    )
+                };
+                if ok.is_err() {
+                    tick_pending.store(false, Ordering::Release);
+                }
+            }
+        }
+
+        if let Some(h) = timer {
+            unsafe {
+                let _ = CloseHandle(h);
+            }
+        }
+    })
+}
 
 impl TrayHost {
     pub fn new(
@@ -132,12 +239,22 @@ impl TrayHost {
         let hicon = create_aurapaper_icon();
         let taskbar_created_msg =
             unsafe { RegisterWindowMessageW(PCWSTR(to_wide("TaskbarCreated").as_ptr())) };
+        let frame_tick_pending = Arc::new(AtomicBool::new(false));
+        let pacer = Arc::new((
+            Mutex::new(FramePacerState {
+                active: false,
+                hz: 0,
+                stop: false,
+            }),
+            Condvar::new(),
+        ));
 
         let ctx = Box::new(TrayContext {
             callback: Box::new(callback),
             state_fn: Box::new(state_fn),
             taskbar_created_msg,
             hicon,
+            frame_tick_pending: Arc::clone(&frame_tick_pending),
         });
         let ctx_ptr = Box::into_raw(ctx);
 
@@ -194,23 +311,65 @@ impl TrayHost {
                 flags,
             );
 
+            let pacer_thread = Some(spawn_frame_pacer(
+                hwnd.0 as isize,
+                Arc::clone(&pacer),
+                Arc::clone(&frame_tick_pending),
+            ));
+
             Ok(Self {
                 hwnd,
                 hicon,
                 hook_fg,
                 hook_loc,
                 hotkeys_enabled: false,
+                pacer,
+                frame_tick_pending,
+                pacer_thread,
             })
         }
     }
 
-    pub fn set_frame_timer(&self, active: bool, interval_ms: u32) {
-        unsafe {
-            if active {
-                SetTimer(self.hwnd, TIMER_FRAME_ID, interval_ms.max(8), None);
-            } else {
+    /// Configures frame pacing: uses the drift-compensated high-res waitable timer thread
+    /// for 34–240 Hz interactive GPU rendering, low-power `SetTimer` for ≤33 Hz (Eco/clock),
+    /// and parks completely at 0% CPU when `active == false`.
+    pub fn set_frame_hz(&self, active: bool, hz: u32) {
+        if !active {
+            unsafe {
                 let _ = KillTimer(self.hwnd, TIMER_FRAME_ID);
             }
+            {
+                let mut st = self.pacer.0.lock().unwrap_or_else(|e| e.into_inner());
+                st.active = false;
+                st.hz = 0;
+            }
+            self.frame_tick_pending.store(false, Ordering::Release);
+            self.pacer.1.notify_all();
+            return;
+        }
+        let hz = hz.clamp(1, 120);
+        if hz <= 33 {
+            {
+                let mut st = self.pacer.0.lock().unwrap_or_else(|e| e.into_inner());
+                st.active = false;
+                st.hz = 0;
+            }
+            self.frame_tick_pending.store(false, Ordering::Release);
+            self.pacer.1.notify_all();
+            let interval_ms = (1000 / hz).max(30);
+            unsafe {
+                SetTimer(self.hwnd, TIMER_FRAME_ID, interval_ms, None);
+            }
+        } else {
+            unsafe {
+                let _ = KillTimer(self.hwnd, TIMER_FRAME_ID);
+            }
+            {
+                let mut st = self.pacer.0.lock().unwrap_or_else(|e| e.into_inner());
+                st.active = true;
+                st.hz = hz;
+            }
+            self.pacer.1.notify_all();
         }
     }
 
@@ -277,6 +436,15 @@ impl TrayHost {
 
 impl Drop for TrayHost {
     fn drop(&mut self) {
+        {
+            let mut st = self.pacer.0.lock().unwrap_or_else(|e| e.into_inner());
+            st.stop = true;
+            st.active = false;
+        }
+        self.pacer.1.notify_all();
+        if let Some(j) = self.pacer_thread.take() {
+            let _ = j.join();
+        }
         unsafe {
             self.set_global_hotkeys(false);
             HOOK_TRAY_HWND.with(|c| c.set(0));
@@ -353,6 +521,11 @@ unsafe extern "system" fn tray_wnd_proc(
         match msg {
             WM_FULLSCREEN_HOOK => {
                 (ctx.callback)(PlatformEvent::FullscreenChanged);
+                return LRESULT(0);
+            }
+            WM_HIGH_RES_FRAME_TICK => {
+                ctx.frame_tick_pending.store(false, Ordering::Release);
+                (ctx.callback)(PlatformEvent::FrameTick);
                 return LRESULT(0);
             }
             WM_HOTKEY => {

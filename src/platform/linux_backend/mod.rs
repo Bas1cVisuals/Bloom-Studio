@@ -576,7 +576,7 @@ impl TrayHost {
         Ok(Self)
     }
 
-    pub fn set_frame_timer(&self, _active: bool, _interval_ms: u32) {}
+    pub fn set_frame_hz(&self, _active: bool, _hz: u32) {}
     pub fn set_watcher_timer(&self, _active: bool) {}
     pub fn set_volume_save_timer(&self, _active: bool) {}
     pub fn set_playlist_timer(&self, _active: bool) {}

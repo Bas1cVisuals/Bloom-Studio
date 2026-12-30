@@ -1,5 +1,6 @@
 use crate::config::{
-    AccentMode, AppConfig, ClockColorMode, ClockConfig, ClockStyle, ColonMode, ShaderParams,
+    parse_hex_rgb, AccentMode, AppConfig, ClockColorMode, ClockConfig, ClockStyle, ColonMode,
+    ShaderParams,
 };
 use crate::platform::windows_backend::player::{
     consume_waitable_slot, create_d3d11_device, create_host_window, create_swap_chain,
@@ -20,10 +21,11 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11Buffer, ID3D11Device, ID3D11DeviceContext, ID3D11PixelShader, ID3D11RenderTargetView,
     ID3D11SamplerState, ID3D11ShaderResourceView, ID3D11Texture2D, ID3D11VertexShader,
     D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE,
-    D3D11_BUFFER_DESC, D3D11_COMPARISON_NEVER, D3D11_CPU_ACCESS_READ,
+    D3D11_BUFFER_DESC, D3D11_COMPARISON_NEVER, D3D11_CPU_ACCESS_READ, D3D11_CPU_ACCESS_WRITE,
     D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ,
-    D3D11_SAMPLER_DESC, D3D11_SUBRESOURCE_DATA, D3D11_TEXTURE2D_DESC, D3D11_TEXTURE_ADDRESS_CLAMP,
-    D3D11_USAGE_DEFAULT, D3D11_USAGE_IMMUTABLE, D3D11_USAGE_STAGING, D3D11_VIEWPORT,
+    D3D11_MAP_WRITE_DISCARD, D3D11_SAMPLER_DESC, D3D11_SUBRESOURCE_DATA, D3D11_TEXTURE2D_DESC,
+    D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_USAGE_DEFAULT, D3D11_USAGE_DYNAMIC, D3D11_USAGE_IMMUTABLE,
+    D3D11_USAGE_STAGING, D3D11_VIEWPORT,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R8_UNORM, DXGI_SAMPLE_DESC,
@@ -162,6 +164,7 @@ fn clock_color_index(mode: ClockColorMode) -> f32 {
         ClockColorMode::Accent => 1.0,
         ClockColorMode::Warm => 2.0,
         ClockColorMode::Dark => 3.0,
+        ClockColorMode::Custom => 4.0,
     }
 }
 
@@ -525,6 +528,8 @@ pub(crate) struct ShaderConstants {
     clock_tune: [f32; 4],
     // x=backing_plate, y=smooth_sweep, z=0, w=0
     clock_fx: [f32; 4],
+    // x=r, y=g, z=b, w=0 (used when color_mode == 4 / Custom)
+    clock_rgb: [f32; 4],
     // Per-glyph proportional widths for custom system font clock ("0123456789:") + [2].w = cap_ratio
     font_adv: [[f32; 4]; 3],
     // x=cursor_nx, y=cursor_ny, z=smooth_nx, w=smooth_ny (-1 when outside monitor / thumbnails)
@@ -548,6 +553,7 @@ impl ShaderConstants {
     ) -> Self {
         let p = params.clamped();
         let c = clock.clone().clamped();
+        let custom_rgb = parse_hex_rgb(&c.custom_color);
         Self {
             res,
             time,
@@ -577,6 +583,7 @@ impl ShaderConstants {
                 0.0,
                 0.0,
             ],
+            clock_rgb: [custom_rgb[0], custom_rgb[1], custom_rgb[2], 0.0],
             font_adv,
             mouse,
             audio,
@@ -621,6 +628,7 @@ cbuffer Params : register(b0) {
     float4 u_clock_style; // (color_mode, glow, face_style, leading_zero)
     float4 u_clock_tune;  // (thickness, spacing, slant, ghost)
     float4 u_clock_fx;    // (backing_plate, smooth_sweep, 0, 0)
+    float4 u_clock_rgb;   // (r, g, b, 0) for custom ink color
     float4 u_font_adv[3]; // glyph proportional advances 0..9, ':', [2].w = cap_ratio
     float4 u_mouse;       // (cursor_nx, cursor_ny, smooth_nx, smooth_ny), -1 when inactive
     float4 u_audio;       // (bass, mid, treble, rms) in 0..1
@@ -1364,7 +1372,7 @@ float sd_hand(float2 p, float angle, float len_fwd, float len_back, float hw) {
 }
 
 float4 apply_sdf_clock(float4 bg, float2 uv) {
-    if (u_clock_opt.x < 0.5) {
+    if (u_clock_opt.x < 0.5 || u_clock_pos.w <= 0.001) {
         return bg;
     }
 
@@ -1372,10 +1380,19 @@ float4 apply_sdf_clock(float4 bg, float2 uv) {
     float size = max(u_clock_pos.z, 0.1);
     int face_style = (int)floor(u_clock_style.z + 0.5);
     bool show_sec = u_clock_opt.z > 0.5;
+    float gap_scale = clamp(u_clock_tune.y, 0.7, 1.5);
+    // Fast aspect-aware bounding-box early-out skips ~85-96% of pixels before SDF/font math.
+    float2 cd = abs(uv - u_clock_pos.xy);
+    float max_dy = (face_style == 3) ? (0.34 * size) : (0.14 * size + 0.06);
+    float max_dx = (face_style == 3)
+        ? (0.34 * size / max(aspect, 0.5))
+        : (((show_sec ? 0.36 : 0.25) * size * (0.78 + 0.32 * gap_scale) + 0.08) / max(aspect * 0.58, 0.6));
+    if (cd.y > max_dy || cd.x > max_dx) {
+        return bg;
+    }
     bool use_24h = u_clock_opt.y > 0.5;
     bool lead_zero = u_clock_style.w > 0.5;
     float w_scale = clamp(u_clock_tune.x, 0.5, 1.6);
-    float gap_scale = clamp(u_clock_tune.y, 0.7, 1.5);
     float slant = clamp(u_clock_tune.z, 0.0, 0.35);
     float ghost_amt = clamp(u_clock_tune.w, 0.0, 0.4);
     bool show_plate = u_clock_fx.x > 0.5;
@@ -1390,12 +1407,17 @@ float4 apply_sdf_clock(float4 bg, float2 uv) {
     if (sc < 0) sc += 60;
 
     float mode = u_clock_style.x;
-    bool dark_ink = mode > 2.5;
-    float3 fg = dark_ink ? float3(0.06, 0.07, 0.09)
+    bool is_custom = mode > 3.5;
+    float3 fg = is_custom ? saturate(u_clock_rgb.rgb)
+              : (mode > 2.5) ? float3(0.06, 0.07, 0.09)
               : (mode > 1.5) ? float3(0.937, 0.910, 0.855)
               : (mode > 0.5) ? u_accent
               : float3(0.95, 0.96, 0.98);
-    float3 sec_accent = (mode > 0.5 && mode < 1.5) ? float3(0.98, 0.98, 1.0) : u_accent;
+    float luma = dot(fg, float3(0.2126, 0.7152, 0.0722));
+    bool dark_ink = (mode > 2.5 && mode < 3.5) || (is_custom && luma < 0.24);
+    float3 sec_accent = (is_custom || (mode > 0.5 && mode < 1.5))
+        ? (dark_ink ? float3(0.18, 0.20, 0.24) : float3(0.98, 0.98, 1.0))
+        : u_accent;
     float3 halo_col = dark_ink ? float3(0.98, 0.98, 0.99) : float3(0.0, 0.0, 0.0);
     float3 plate_col = dark_ink ? float3(0.96, 0.96, 0.97) : float3(0.04, 0.05, 0.07);
 
@@ -1814,8 +1836,9 @@ pub(crate) fn create_constant_buffer(
 ) -> Result<ID3D11Buffer> {
     let desc = D3D11_BUFFER_DESC {
         ByteWidth: std::mem::size_of::<ShaderConstants>() as u32,
-        Usage: D3D11_USAGE_DEFAULT,
+        Usage: D3D11_USAGE_DYNAMIC,
         BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
+        CPUAccessFlags: D3D11_CPU_ACCESS_WRITE.0 as u32,
         ..Default::default()
     };
     let init = D3D11_SUBRESOURCE_DATA {
@@ -1827,6 +1850,27 @@ pub(crate) fn create_constant_buffer(
         device.CreateBuffer(&desc, Some(&init), Some(&mut cb))?;
     }
     cb.context("CreateBuffer failed")
+}
+
+#[inline]
+pub(crate) unsafe fn upload_shader_cb(
+    context: &ID3D11DeviceContext,
+    cb: &ID3D11Buffer,
+    constants: &ShaderConstants,
+) {
+    let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+    if context
+        .Map(cb, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mapped))
+        .is_ok()
+        && !mapped.pData.is_null()
+    {
+        std::ptr::copy_nonoverlapping(
+            constants as *const ShaderConstants as *const u8,
+            mapped.pData as *mut u8,
+            std::mem::size_of::<ShaderConstants>(),
+        );
+        context.Unmap(cb, 0);
+    }
 }
 
 pub struct ShaderWallpaperPlayer {
@@ -1855,6 +1899,7 @@ pub struct ShaderWallpaperPlayer {
     last_tick: Instant,
     force_one_frame: bool,
     mouse_smooth: [f32; 2],
+    interactive: bool,
     audio_reactive: bool,
 }
 
@@ -1862,6 +1907,7 @@ pub struct ShaderOptions<'a> {
     pub params: ShaderParams,
     pub accent: AccentMode,
     pub clock: &'a ClockConfig,
+    pub interactive: bool,
     pub audio_reactive: bool,
 }
 
@@ -1877,6 +1923,7 @@ impl ShaderWallpaperPlayer {
             params,
             accent,
             clock,
+            interactive,
             audio_reactive,
         } = opts;
         let hwnd = OwnedHwnd(create_host_window(monitor)?);
@@ -1943,8 +1990,19 @@ impl ShaderWallpaperPlayer {
             last_tick: Instant::now(),
             force_one_frame: true,
             mouse_smooth: [0.5, 0.5],
+            interactive,
             audio_reactive,
         })
+    }
+
+    pub fn set_interactive(&mut self, interactive: bool) {
+        if self.interactive != interactive {
+            self.interactive = interactive;
+            if !interactive {
+                self.mouse_smooth = [0.5, 0.5];
+                self.force_one_frame = true;
+            }
+        }
     }
 
     pub fn set_audio_reactive(&mut self, enabled: bool) {
@@ -2059,6 +2117,7 @@ impl ShaderWallpaperPlayer {
             let mut mouse = [-1.0f32; 4];
             let mut pt = windows::Win32::Foundation::POINT::default();
             if !self.paused
+                && self.interactive
                 && windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt).is_ok()
             {
                 let (left, top, width, height) = self.monitor_bounds;
@@ -2093,8 +2152,7 @@ impl ShaderWallpaperPlayer {
                 mouse,
                 audio,
             );
-            self.context
-                .UpdateSubresource(&self.cb, 0, None, &constants as *const _ as *const _, 0, 0);
+            upload_shader_cb(&self.context, &self.cb, &constants);
 
             let vp = D3D11_VIEWPORT {
                 TopLeftX: 0.0,
@@ -2291,7 +2349,7 @@ mod tests {
     fn all_builtin_hlsl_shaders_compile_cleanly() {
         let vs = compile_hlsl(VS_SRC, "vs_main", "vs_5_0");
         assert!(vs.is_ok(), "VS failed: {:?}", vs.err());
-        assert_eq!(std::mem::size_of::<ShaderConstants>(), 224);
+        assert_eq!(std::mem::size_of::<ShaderConstants>(), 240);
         assert_eq!(std::mem::size_of::<ShaderConstants>() % 16, 0);
         for shader in BUILTIN_SHADERS {
             let src = pixel_shader_source(shader.id).expect("source");

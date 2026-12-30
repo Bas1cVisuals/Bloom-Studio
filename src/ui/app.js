@@ -931,11 +931,22 @@
     const pill = $("resource-pill");
     if (!pill) return;
     const r = state.resources;
-    if (!r || !r.resolution_label) {
+    let resLabel = r && r.resolution_label ? r.resolution_label : "";
+    const activeWp = getActiveForSelection();
+    if (!state.settings.apply_to_all && selectedMonitor !== "all") {
+      const selMon = (state.monitors || []).find((m) => m.id === selectedMonitor);
+      if (selMon) {
+        resLabel = `${selMon.width}×${selMon.height}`;
+        if (state.settings.eco_mode && activeWp && activeWp.kind === "package" && selMon.width > 1920) {
+          resLabel += " (Eco 1080p)";
+        }
+      }
+    }
+    if (!resLabel) {
       pill.classList.add("hidden");
       return;
     }
-    const parts = [r.resolution_label];
+    const parts = [resLabel];
     if (typeof r.vram_mb === "number" && r.vram_mb > 0.1) {
       parts.push(`${r.vram_mb.toFixed(1)} MB VRAM`);
     }
@@ -1005,10 +1016,11 @@
     const scIntBtn = $("scene-interactive-btn");
     if (scIntBtn) {
       const interOn = state.settings.scene_interactive !== false;
-      scIntBtn.classList.toggle("hidden", !isScene);
-      scIntBtn.classList.toggle("active", isScene && interOn);
+      const supportsMouse = isScene || isPkg || isShader;
+      scIntBtn.classList.toggle("hidden", !supportsMouse);
+      scIntBtn.classList.toggle("active", supportsMouse && interOn);
       const scIntLbl = $("scene-interactive-label");
-      if (scIntLbl) scIntLbl.textContent = interOn ? "Cursor On" : "Cursor Off";
+      if (scIntLbl) scIntLbl.textContent = interOn ? "Mouse On" : "Mouse Off";
     }
     const scTrackBtn = $("scene-track-btn");
     if (scTrackBtn) scTrackBtn.classList.toggle("hidden", !(isScene || (pkgHasAudio && pkgTracks > 1)));
@@ -1101,12 +1113,12 @@
     const hp = $("opt-html-pages");
     const htmlOn = !!state.settings.enable_html_pages;
     if (hp) hp.checked = htmlOn;
-    const siRow = $("setting-row-scene-interactive");
-    if (siRow) siRow.classList.toggle("hidden", !htmlOn);
     const si = $("opt-scene-interactive");
     if (si) si.checked = state.settings.scene_interactive !== false;
     const ar = $("opt-audio-reactive");
     if (ar) ar.checked = !!state.settings.shader_audio_reactive;
+    const dm = $("opt-duck-media");
+    if (dm) dm.checked = state.settings.duck_on_media !== false;
     renderClockSettings();
   }
 
@@ -1130,6 +1142,7 @@
     slant: 0.0,
     ghost: 0.0,
     color: "white",
+    custom_color: "#38bdf8",
     font_family: "Segoe UI Variable Display",
     font_weight: 300,
   };
@@ -1308,12 +1321,35 @@
     }, 180);
   }
 
-  function clockInkColor(mode) {
+  function normalizeHexColor(raw) {
+    const s = String(raw || "").trim().replace(/^#/, "");
+    if (/^[0-9a-fA-F]{3}$/.test(s)) {
+      return "#" + s.split("").map((ch) => ch + ch).join("").toLowerCase();
+    }
+    if (/^[0-9a-fA-F]{6}$/.test(s)) return "#" + s.toLowerCase();
+    return "#38bdf8";
+  }
+
+  function clockInkColor(cOrMode) {
+    const mode = typeof cOrMode === "string" ? cOrMode : (cOrMode && cOrMode.color) || "white";
     const acc = ACCENT_HEX[state.settings.accent] || "#2dd4bf";
+    if (mode === "custom") {
+      return normalizeHexColor(typeof cOrMode === "object" && cOrMode ? cOrMode.custom_color : "");
+    }
     if (mode === "accent") return acc;
     if (mode === "warm") return "#efe8da";
     if (mode === "dark") return "#101216";
     return "#f2f5fa";
+  }
+
+  function clockIsDarkInk(c, fg) {
+    if (c.color === "dark") return true;
+    if (c.color !== "custom") return false;
+    const h = normalizeHexColor(fg).slice(1);
+    const r = parseInt(h.slice(0, 2), 16) / 255;
+    const g = parseInt(h.slice(2, 4), 16) / 255;
+    const b = parseInt(h.slice(4, 6), 16) / 255;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.24;
   }
 
   function svgEl(tag, attrs = {}) {
@@ -1400,10 +1436,12 @@
     const mn = now.getMinutes();
     const sc = now.getSeconds();
     const frac = now.getMilliseconds() / 1000;
-    const fg = clockInkColor(c.color);
-    const darkInk = c.color === "dark";
+    const fg = clockInkColor(c);
+    const darkInk = clockIsDarkInk(c, fg);
     const plateCol = darkInk ? "#f5f5f7" : "#0a0d12";
-    const secAccent = c.color === "accent" ? "#f8fafc" : (ACCENT_HEX[state.settings.accent] || "#2dd4bf");
+    const secAccent = (c.color === "accent" || c.color === "custom")
+      ? (darkInk ? "#2e333d" : "#f8fafc")
+      : (ACCENT_HEX[state.settings.accent] || "#2dd4bf");
 
     const W = 960;
     const H = 540;
@@ -1657,6 +1695,13 @@
     document.querySelectorAll(".clock-color-opt").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.clockColor === (c.color || "white"));
     });
+    const customWrap = $("clock-custom-color-wrap");
+    const customHex = normalizeHexColor(c.custom_color);
+    if (customWrap) customWrap.classList.toggle("hidden", c.color !== "custom");
+    const customInput = $("opt-clock-custom-color");
+    if (customInput && document.activeElement !== customInput) customInput.value = customHex;
+    const customVal = $("val-clock-custom-color");
+    if (customVal) customVal.textContent = customHex.toUpperCase();
     document.querySelectorAll(".clock-colon-opt").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.colonMode === (c.colon_mode || "pulse"));
     });
@@ -2328,7 +2373,7 @@
       renderDock();
       renderSettings();
       post("update_settings", { scene_interactive: next });
-      showToast(next ? "Desktop cursor enabled for scene" : "Desktop cursor paused for scene");
+      showToast(next ? "Mouse interaction enabled" : "Mouse interaction disabled");
     };
   }
   if ($("scene-track-btn")) {
@@ -2706,6 +2751,15 @@
   document.querySelectorAll(".clock-color-opt").forEach((btn) => {
     btn.onclick = () => pushClock({ color: btn.dataset.clockColor }, true);
   });
+  const customClockInput = $("opt-clock-custom-color");
+  if (customClockInput) {
+    customClockInput.oninput = (e) => {
+      pushClock({ color: "custom", custom_color: normalizeHexColor(e.target.value) }, false);
+    };
+    customClockInput.onchange = (e) => {
+      pushClock({ color: "custom", custom_color: normalizeHexColor(e.target.value) }, true);
+    };
+  }
   document.querySelectorAll(".clock-colon-opt").forEach((btn) => {
     btn.onclick = () => pushClock({ colon_mode: btn.dataset.colonMode }, true);
   });
@@ -2835,6 +2889,13 @@
       state.settings.shader_audio_reactive = e.target.checked;
       post("update_settings", { shader_audio_reactive: e.target.checked });
       showToast(e.target.checked ? "Audio reactivity enabled" : "Audio reactivity disabled");
+    };
+  }
+  if ($("opt-duck-media")) {
+    $("opt-duck-media").onchange = (e) => {
+      state.settings.duck_on_media = e.target.checked;
+      post("update_settings", { duck_on_media: e.target.checked });
+      showToast(e.target.checked ? "Media ducking enabled" : "Media ducking disabled");
     };
   }
   $("opt-eco").onchange = (e) => {

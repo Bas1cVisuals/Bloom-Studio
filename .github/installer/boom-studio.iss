@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "2.1.0"
+  #define AppVersion "3.1.1"
 #endif
 #ifndef ArchName
   #define ArchName "x86_64"

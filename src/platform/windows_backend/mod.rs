@@ -1,17 +1,26 @@
 pub mod audio;
 pub mod clock_overlay;
 pub mod pkg_audio;
+pub mod pkg_bones;
+pub mod pkg_particles;
+pub mod pkg_physics;
 pub mod pkg_player;
+pub mod pkg_preview;
 pub mod player;
+pub mod ripple_player;
 pub mod scene;
 pub mod shader;
 pub mod thumb;
 pub mod tray;
 
-pub use audio::{sample_audio_bands, set_audio_reactive_active};
+pub use audio::{
+    is_other_app_playing_audio, sample_audio_bands, set_audio_reactive_active, step_duck_gain,
+};
 pub use clock_overlay::ClockOverlayPlayer;
-pub use pkg_player::{render_pkg_thumbnail, PkgWallpaperPlayer};
+pub use pkg_player::PkgWallpaperPlayer;
+pub use pkg_preview::render_pkg_thumbnail;
 pub use player::{init_media_foundation, shutdown_media_foundation, VideoWallpaperPlayer};
+pub use ripple_player::{is_ripple_path, RippleWallpaperPlayer};
 pub use scene::{SceneOptions, SceneWallpaperPlayer};
 pub use shader::{
     ensure_shader_thumbnail, enumerate_system_fonts, render_custom_shader_thumbnail,
@@ -36,8 +45,9 @@ use windows::Win32::Graphics::Dwm::{
     DWMWA_USE_IMMERSIVE_DARK_MODE,
 };
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, MapWindowPoints, MonitorFromWindow, HDC, HMONITOR,
-    MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
+    EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, MapWindowPoints,
+    MonitorFromWindow, DEVMODEW, ENUM_CURRENT_SETTINGS, HDC, HMONITOR, MONITORINFOEXW,
+    MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
@@ -244,6 +254,24 @@ pub fn enumerate_monitors() -> Vec<MonitorInfo> {
         );
     }
     monitors
+}
+
+/// Queries the live OS refresh rate (Hz) of a monitor device such as `\\.\DISPLAY1`.
+/// Falls back to `60` if the display driver reports an unknown or sentinel value.
+pub fn monitor_refresh_hz(device_name: &str) -> u32 {
+    let mut dm = DEVMODEW {
+        dmSize: std::mem::size_of::<DEVMODEW>() as u16,
+        ..Default::default()
+    };
+    let wide = to_wide(device_name);
+    let ok = unsafe {
+        EnumDisplaySettingsW(PCWSTR(wide.as_ptr()), ENUM_CURRENT_SETTINGS, &mut dm).as_bool()
+    };
+    if ok && dm.dmDisplayFrequency >= 30 && dm.dmDisplayFrequency <= 480 {
+        dm.dmDisplayFrequency.clamp(30, 240)
+    } else {
+        60
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

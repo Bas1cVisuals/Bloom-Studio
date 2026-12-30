@@ -65,10 +65,8 @@ jobs:
       - run: cargo build --release
 
   macos-arm64:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
-    timeout-minutes: 10
-    continue-on-error: true
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
