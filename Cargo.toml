@@ -7,7 +7,7 @@ description = "Bloom Live Wallpaper Studio — Ultra-lightweight multi-monitor l
 
 [dependencies]
 anyhow = "1.0"
-ed25519-dalek = { version = "2", default-features = false, features = ["fast", "zeroize"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp"] }
 native-tls = "0.2"
 rfd = "0.15"
