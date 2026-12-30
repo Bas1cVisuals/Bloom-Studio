@@ -2428,6 +2428,7 @@ fn main() {
                                 monitor_hz_cache,
                                 ..
                             } = &mut *st;
+                            #[cfg(target_os = "windows")]
                             let tick_now = Instant::now();
                             for (mon_id, player) in players.iter_mut() {
                                 #[cfg(target_os = "windows")]

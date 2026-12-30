@@ -617,7 +617,6 @@ pub fn transpile_we_vert_to_hlsl(raw_glsl: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(target_os = "windows")]
     use super::*;
 
     #[test]

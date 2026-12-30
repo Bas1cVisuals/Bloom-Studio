@@ -523,9 +523,9 @@ impl PkgPhysics {
         self.prev_hover_x = x;
         self.prev_hover_y = y;
 
-        for i in 0..MAX_PLUCK_SLOTS {
-            if self.strings[i].as_ref().is_some_and(|a| a.stage == 1)
-                && Self::held_step(&mut self.strings[i], moon, x, y, allow, time)
+        for (i, slot) in self.strings.iter_mut().enumerate().take(MAX_PLUCK_SLOTS) {
+            if slot.as_ref().is_some_and(|a| a.stage == 1)
+                && Self::held_step(slot, moon, x, y, allow, time)
             {
                 out_plucks.push(i);
             }
