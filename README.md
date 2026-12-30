@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Bas1cVisuals/Bloom-Studio/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/Bas1cVisuals/Bloom-Studio/ci.yml?branch=main&style=for-the-badge&label=CI&color=22c55e&labelColor=18181b" alt="CI Status" />
+    <img src="https://img.shields.io/github/actions/workflow/status/Bas1cVisuals/Bloom-Studio/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=18181b" alt="CI Status" />
   </a>
   <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest">
     <img src="https://img.shields.io/github/v/release/Bas1cVisuals/Bloom-Studio?style=for-the-badge&label=Release&color=e4e4e7&labelColor=18181b" alt="Latest Release" />
