@@ -11,6 +11,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Avoid noisy breaking major upgrades (e.g. wry, windows-core, ureq)
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
     labels:
       - "dependencies"
       - "rust"
