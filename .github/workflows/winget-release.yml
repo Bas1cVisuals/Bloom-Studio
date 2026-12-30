@@ -1,0 +1,52 @@
+name: WinGet Auto-Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish to WinGet (e.g. v3.1.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish-winget:
+    name: Update microsoft/winget-pkgs
+    runs-on: ubuntu-latest
+    # Skip non-app pack releases (e.g. koi-pond-pack-v1, trust-the-process-pack-v1)
+    if: >-
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft)
+    steps:
+      - name: Check tag and token
+        id: guard
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          HAS_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Skipping non-semver tag: $TAG"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$HAS_TOKEN" != "true" ]]; then
+            echo "::notice::WINGET_TOKEN secret is not set yet. Once microsoft/winget-pkgs#522116 merges, add a fine-grained/classic PAT (public_repo scope) as repository secret WINGET_TOKEN to enable automatic WinGet updates."
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to WinGet
+        if: steps.guard.outputs.proceed == 'true'
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: Bas1cVisuals.BloomStudio
+          release-tag: ${{ steps.guard.outputs.tag }}
+          installers-regex: 'BloomStudio-Setup-.*\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}
