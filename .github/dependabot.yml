@@ -5,17 +5,19 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 5
+    # Keep at most 1 tidy PR open at a time
+    open-pull-requests-limit: 1
     groups:
-      cargo-minor-and-patch:
+      cargo-patch:
         update-types:
-          - "minor"
           - "patch"
     ignore:
-      # Avoid noisy breaking major upgrades (e.g. wry, windows-core, ureq)
+      # In Rust, 0.x minor bumps (e.g. tao, wry, windows, ureq, rfd) are breaking API changes.
+      # Only allow safe patch updates automatically; major/0.x bumps are done intentionally.
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+          - "version-update:semver-minor"
     labels:
       - "dependencies"
       - "rust"
@@ -23,9 +25,8 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 1
     groups:
       actions:
         patterns:
