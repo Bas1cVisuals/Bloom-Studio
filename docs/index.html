@@ -47,9 +47,9 @@
       <nav class="nav-links" aria-label="Primary navigation">
         <a href="#showcase">Showcase</a>
         <a href="#features">Architecture</a>
+        <a href="#packs">Free Packs</a>
         <a href="#cosmic">Cosmic</a>
         <a href="#download">Downloads</a>
-        <a href="#story">Story</a>
         <a href="#faq">FAQ</a>
       </nav>
       <div class="nav-act">
@@ -228,7 +228,7 @@
             <div class="bar-track"><div class="bar-fill wrapper"></div></div>
             <span style="text-align:right;color:var(--muted);">~150–300 MB</span>
           </div>
-          <div class="bar-note"><code>v3.1.1</code> Windows x64 binary (<code>~2.56 MB</code>; ARM64 <code>~2.3 MB</code>; Linux <code>.deb</code> <code>~1.2 MB</code>; macOS ARM64 <code>.dmg</code> + <code>.tar.gz</code>) vs. typical bundled-browser desktop apps.</div>
+          <div class="bar-note"><code>v3.1.2</code> Windows x64 binary (<code>2.57 MB</code>; ARM64 <code>2.41 MB</code>; Linux <code>.deb</code> <code>~1.2 MB</code>; macOS ARM64 <code>.dmg</code> + <code>.tar.gz</code>) vs. typical bundled-browser desktop apps. Dual-display benchmark (<code>23–30% → ~14%</code> 1-core CPU, <code>56.4 → 42.8 MB</code> RAM) measured on <strong>AMD Ryzen 9 8940HX · RTX 5060 Laptop GPU / Radeon 610M · 2560×1600 + 1920×1080</strong>.</div>
         </div>
 
         <div class="dl-wrap reveal" style="margin-bottom:24px;">
@@ -238,7 +238,7 @@
               <tr><td><strong>Static</strong></td><td><code>IDesktopWallpaper</code> / Linux &amp; macOS native</td><td><strong>0% GPU</strong> · 0 browser</td><td>Still images only</td></tr>
               <tr><td><strong>Live Video</strong></td><td>D3D11 + DirectComposition + MF (<code>1</code> shared decoder)</td><td>1 active 4K frame ≈ 33 MB</td><td>Linux uses <code>mpv</code>/<code>mpvpaper</code>; macOS planned</td></tr>
               <tr><td><strong>Shaders</strong></td><td>12 built-in + custom <code>.hlsl</code> (<code>ps_5_0</code>) + opt-in WASAPI</td><td>Tiny GPU draw · 0 browser</td><td>Windows D3D11 only</td></tr>
-              <tr><td><strong>Ripple Engine</strong></td><td><code>.ripple.json</code> 2-pass water, sprites &amp; spring lily pads/lotus</td><td>Tiny GPU draw · 0 browser</td><td>Sidecar media only (nothing bundled)</td></tr>
+              <tr><td><strong>Ripple <code>.pkg</code></strong></td><td>Single-file <code>PKGV0022</code> / <code>.ripple.json</code> water, sprites &amp; spring flora</td><td><strong>~7–11 MB VRAM</strong> · 0 browser</td><td>Auto <code>480×270</code> preview · Windows D3D11</td></tr>
               <tr><td><strong>Packages (<code>.pkg</code>)</strong></td><td><code>PKGV00xx</code> LZ4/TEX + <code>MDLS0004</code> GPU sway + 19-string physics + WE-GLSL → HLSL + in-memory <code>.ogg</code></td><td><strong>~43–192 MB VRAM</strong> (68 layers, 720p–4K) · 0 browser</td><td>Sideload-only (zero <code>.pkg</code> bundled)</td></tr>
               <tr><td><strong>HTML Pages</strong></td><td>Optional isolated WebView2 + <code>127.0.0.1:0</code> (<strong>OFF by default</strong>)</td><td>~150–300 MB+ RAM while active</td><td>Windows only; opt-in toggle</td></tr>
               <tr><td><strong>Clock Studio</strong></td><td>Inline shader SDF / DirectComposition overlay + Custom hex color</td><td>0 VRAM when off · 80–95% pixel early-out</td><td>5 faces incl. System Font atlas</td></tr>
@@ -340,6 +340,45 @@
             <div class="cosmic-media"><img src="assets/v3-1/09-scenes-rotation.jpg" alt="Bloom Studio v3.1.0 Scenes and Rotation" loading="lazy" /></div>
             <div class="cosmic-foot"><span>Scenes &amp; Rotation</span><span class="cosmic-tier-pill">Schedule</span></div>
           </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Free Downloadable Showcase Packs -->
+    <section id="packs" style="padding-top:20px;">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="eyebrow">Free Optional Packs · Separate from Core App</div>
+          <h2>Download &amp; drop straight into Bloom Studio</h2>
+          <p>Zero bloat inside the <code>2.57 MB</code> engine. Grab optional interactive <code>.pkg</code> scenes and <code>2560×1600</code> original static packs directly from GitHub Releases.</p>
+        </div>
+        <div class="shots-grid reveal" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));">
+          <div class="tile" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+            <div class="cosmic-media" style="border-radius:14px;overflow:hidden;">
+              <img src="assets/packs/koi-pond-preview.jpg" alt="Koi Pond — Free Single-File Interactive .pkg" loading="lazy" style="width:100%;display:block;" />
+            </div>
+            <div>
+              <h3 style="margin:0 0 4px;">Koi Pond — Interactive <code>.pkg</code></h3>
+              <p style="margin:0;font-size:13px;color:var(--muted);">Single-file <code>PKGV0022</code> (<strong>1.30 MB</strong> · no unzipping · auto thumbnail). 3 looping watercolor koi, 12 spring-driven lily pads &amp; lotus blooms, bare-desktop tap/scatter &amp; WASAPI bass ripples. <strong>0 browser · ~7–11 MB VRAM.</strong></p>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:auto;">
+              <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/koi-pond-pack-v1/Koi.Pond.pkg" class="btn btn-primary btn-sm" style="flex:1;justify-content:center;">Download Koi.Pond.pkg</a>
+              <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/koi-pond-pack-v1" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Details</a>
+            </div>
+          </div>
+          <div class="tile" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+            <div class="cosmic-media" style="border-radius:14px;overflow:hidden;">
+              <img src="assets/packs/trust-the-process-preview.jpg" alt="Trust the Process — 2560x1600 Wallpaper Pack © 2026 Ritesh" loading="lazy" style="width:100%;display:block;" />
+            </div>
+            <div>
+              <h3 style="margin:0 0 4px;">Trust the Process — 9× <code>2560×1600</code></h3>
+              <p style="margin:0;font-size:13px;color:var(--muted);">Original lossless PNG pack (<strong>45.1 MB</strong> · <strong>0% GPU</strong>). Free for personal desktop &amp; lock-screen use. <strong>© 2026 Ritesh (Bas1c Visuals), All Rights Reserved</strong> — do not sell or redistribute.</p>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:auto;">
+              <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/trust-the-process-pack-v1/Trust-the-Process-2560x1600-v1.zip" class="btn btn-primary btn-sm" style="flex:1;justify-content:center;">Download Pack (45 MB)</a>
+              <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/trust-the-process-pack-v1" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Details</a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -464,7 +503,7 @@
           <div class="tile"><div class="step-num">01 · AURA PAPER</div><h3>The Proof</h3><p>Proved native Rust + D3D11 + DirectComposition live wallpapers could destroy their UI completely on close.</p></div>
           <div class="tile"><div class="step-num">02 · BOOM STUDIO</div><h3>The Engine</h3><p>Added shared single-decode multi-monitor sync, 3-tier previews, automatic memory trimming, and installers.</p></div>
           <div class="tile"><div class="step-num">03 · BLOOM STUDIO</div><h3>The Craft</h3><p>Sculpted Ceramic Bloom icon, Adaptive Glow Bento dashboard, drag-to-display cards, and calm black/white themes.</p></div>
-          <div class="tile"><div class="step-num">04 · V3.0 – V3.1.1</div><h3>The Breakthrough</h3><p>Zero-stroke UI, high-Hz pacing, sideloaded <code>.pkg</code> D3D11 engine with <code>MDLS0004</code> GPU sway, interactive <code>.ripple.json</code> water physics, and Universal Clock Studio with Custom hex colors.</p></div>
+          <div class="tile"><div class="step-num">04 · V3.0 – V3.1.2</div><h3>The Breakthrough</h3><p>Zero-stroke UI, high-Hz pacing, sideloaded <code>.pkg</code> D3D11 engine with <code>MDLS0004</code> GPU sway, single-file ripple <code>.pkg</code> packs with auto thumbnails, and Universal Clock Studio with Custom hex colors.</p></div>
         </div>
       </div>
     </section>
@@ -562,9 +601,9 @@
     <div class="wrap foot">
       <span>© 2026 Bloom Studio · <strong>BAS1C VISUALS</strong> · MIT License</span>
       <div class="foot-links">
+        <a href="https://github.com/Bas1cVisuals/Bloom-Studio/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+        <a href="https://github.com/Bas1cVisuals/Bloom-Studio/blob/main/docs/AUTHORING.md" target="_blank" rel="noopener noreferrer">Authoring Docs</a>
         <a href="https://bas1cvisuals.online/apps">All Apps</a>
-        <a href="https://omnigrab.bas1cvisuals.online/">OmniGrab</a>
-        <a href="https://gpupress.bas1cvisuals.online/">GPUPress Studio</a>
         <a href="donate.html">Donate / UPI</a>
         <a href="privacy.html">Privacy</a>
         <a href="https://github.com/Bas1cVisuals/Bloom-Studio" target="_blank" rel="noopener noreferrer">GitHub</a>
