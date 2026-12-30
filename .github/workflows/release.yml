@@ -231,11 +231,12 @@ jobs:
           | **macOS** | \`ARM64\` (Apple Silicon) | \`BloomStudio-macOS-arm64.dmg\` | \`boom-studio-macos-arm64.tar.gz\` |
 
           ### Highlights
-          - **Zero-Stroke Tonal Studio UI** — Borderless Obsidian / Ceramic themes, 5 harmonized accents, crisp dark/light instant switching, async coalesced config saves, and zero-flicker in-place updates.
-          - **12 Native D3D11 HLSL Shaders (Windows)** — Procedural wallpapers (Aurora Silk, Liquid Glass, Plasma Orchid, Topography, Ink Topo, Signal Scanlines, Dot Matrix, Bayer Dither, Swiss Halftone, Satin Glass) with live Speed, Glow, Hue, and Accent sync.
-          - **Clock Studio (Windows Shaders)** — GPU-rendered clocks with 4 pure-math SDF faces (\`Quartz\`, \`Tube\`, \`Matrix 5×7\`, \`Analog\`) plus a lightweight **System Font** atlas picker (\`~220 KB\` \`R8\` strip), drag-to-position preview, presets, backing plate, slant, glow, and ghost segments.
-          - **Encrypted Cosmic Vault (\`1K / 2K / 4K\`)** — Optional per-tier cached in-house live wallpapers decrypted in memory with no raw \`.mp4\` files written to disk.
-          - **Scenes, Playlists & Power Discipline** — Saved scenes, timed/shuffle/wake playlist rotation, day/night scheduling, per-monitor fullscreen pause, opt-in global shortcuts (\`Ctrl+Alt+Shift + P/N/M/E\`), and signed SHA-256 auto-updates.
+          - **Zero-Stroke Tonal Studio UI & Live Telemetry** — Borderless Obsidian / Ceramic themes, 5 harmonized accents, crisp dark/light instant switching, async coalesced config saves, live RAM/VRAM/browser-process pill while Studio is open, and an interactive **How It Works** setup guide.
+          - **Native `.pkg` Scene Renderer (Windows, Zero Chromium)** — Streaming `PKGV00xx` reader with pure-Rust LZ4/TEX decoding, display-native VRAM scaling (`720p`–`4K`), `MDLV0023` GPU cloth/hair sway, WE-GLSL → HLSL shader transpilation, and native in-memory `.ogg`/`.mp3`/`.wav` audio via Media Foundation. *(Optional WebView2 **HTML Pages** mode stays OFF by default.)*
+          - **12 Native D3D11 HLSL Shaders (Windows)** — Procedural wallpapers with live Speed, Glow, Hue, Accent sync, custom `.hlsl` sideloading, and opt-in WASAPI audio reactivity (zero forced mouse glow).
+          - **Universal Clock Studio (Every Style)** — Side-by-side split layout with pinned `16:9` drag preview, 4 SDF faces (`Quartz`, `Tube`, `Matrix 5×7`, `Analog`) + **System Font** atlas picker, inline inside Shaders and via a transparent DirectComposition GPU overlay on Static, Live, Packages, and HTML Pages.
+          - **Encrypted Cosmic Vault (`1K / 2K / 4K`)** — Optional per-tier cached in-house live wallpapers decrypted in memory with no raw `.mp4` files written to disk.
+          - **Scenes, Playlists & Power Discipline** — Saved scenes, timed/shuffle/wake playlist rotation, day/night scheduling, per-monitor fullscreen pause, opt-in global shortcuts (`Ctrl+Alt+Shift + P/N/M/E`), and signed SHA-256 auto-updates.
 
           > **SmartScreen note:** New unsigned indie installers may show *"Windows protected your PC"* — click **More info → Run anyway**, or verify files against \`SHA256SUMS.txt\`.
           EOF

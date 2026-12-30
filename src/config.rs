@@ -128,6 +128,8 @@ pub enum WallpaperKind {
     Static,
     Video,
     Shader,
+    Package,
+    Scene,
 }
 
 impl WallpaperKind {
@@ -136,6 +138,7 @@ impl WallpaperKind {
         match ext.as_str() {
             "png" | "jpg" | "jpeg" | "webp" | "bmp" => Some(Self::Static),
             "mp4" | "webm" | "mkv" | "mov" | "wmv" | "avi" | "m4v" => Some(Self::Video),
+            "hlsl" => Some(Self::Shader),
             _ => None,
         }
     }
@@ -478,6 +481,12 @@ pub struct Settings {
     pub shader_params: ShaderParams,
     #[serde(default)]
     pub clock: ClockConfig,
+    #[serde(default = "default_true")]
+    pub scene_interactive: bool,
+    #[serde(default)]
+    pub shader_audio_reactive: bool,
+    #[serde(default)]
+    pub enable_html_pages: bool,
 }
 
 impl Default for Settings {
@@ -500,6 +509,9 @@ impl Default for Settings {
             global_hotkeys: false,
             shader_params: ShaderParams::default(),
             clock: ClockConfig::default(),
+            scene_interactive: true,
+            shader_audio_reactive: false,
+            enable_html_pages: false,
         }
     }
 }
@@ -786,6 +798,119 @@ impl AppConfig {
         Some(item)
     }
 
+    pub fn add_package_wallpaper(
+        &mut self,
+        pkg_path: PathBuf,
+        name: String,
+        thumb_path: Option<PathBuf>,
+    ) -> WallpaperItem {
+        let canonical = normalize_windows_path(fs::canonicalize(&pkg_path).unwrap_or(pkg_path));
+        let clean_name = {
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                canonical
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Scene Package")
+                    .to_string()
+            } else {
+                trimmed.chars().take(64).collect()
+            }
+        };
+
+        if let Some(existing) = self
+            .wallpapers
+            .iter_mut()
+            .find(|w| w.kind == WallpaperKind::Package && paths_equivalent(&w.path, &canonical))
+        {
+            if existing.thumb_path.is_none() && thumb_path.is_some() {
+                existing.thumb_path = thumb_path;
+            }
+            existing.name = clean_name;
+            return existing.clone();
+        }
+
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let existing_ids: HashSet<&str> = self.wallpapers.iter().map(|w| w.id.as_str()).collect();
+        let mut id = make_id(&canonical, now);
+        let mut suffix = 1u32;
+        while existing_ids.contains(id.as_str()) {
+            id = format!("{}_{}", make_id(&canonical, now), suffix);
+            suffix += 1;
+        }
+
+        let item = WallpaperItem {
+            id,
+            name: clean_name,
+            path: canonical,
+            kind: WallpaperKind::Package,
+            thumb_path,
+            added_at: now,
+        };
+        self.wallpapers.insert(0, item.clone());
+        item
+    }
+
+    pub fn add_scene_wallpaper(
+        &mut self,
+        root_dir: PathBuf,
+        name: String,
+        thumb_path: Option<PathBuf>,
+    ) -> WallpaperItem {
+        let canonical = normalize_windows_path(fs::canonicalize(&root_dir).unwrap_or(root_dir));
+        let clean_name = {
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                canonical
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("Interactive Scene")
+                    .to_string()
+            } else {
+                trimmed.chars().take(64).collect()
+            }
+        };
+
+        if let Some(existing) = self
+            .wallpapers
+            .iter_mut()
+            .find(|w| w.kind == WallpaperKind::Scene && paths_equivalent(&w.path, &canonical))
+        {
+            if existing.thumb_path.is_none() && thumb_path.is_some() {
+                existing.thumb_path = thumb_path;
+            }
+            existing.name = clean_name;
+            return existing.clone();
+        }
+
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let existing_ids: HashSet<&str> = self.wallpapers.iter().map(|w| w.id.as_str()).collect();
+        let mut id = make_id(&canonical, now);
+        let mut suffix = 1u32;
+        while existing_ids.contains(id.as_str()) {
+            id = format!("{}_{}", make_id(&canonical, now), suffix);
+            suffix += 1;
+        }
+
+        let item = WallpaperItem {
+            id,
+            name: clean_name,
+            path: canonical,
+            kind: WallpaperKind::Scene,
+            thumb_path,
+            added_at: now,
+        };
+        self.wallpapers.insert(0, item.clone());
+        item
+    }
+
     pub fn remove_wallpaper(&mut self, id: &str) -> bool {
         if let Some(item) = self.wallpapers.iter().find(|w| w.id == id) {
             // In-house vault & built-in shader wallpapers are protected and cannot be removed.
@@ -830,7 +955,7 @@ impl AppConfig {
         }
         if WallpaperKind::from_path(path).is_none() {
             return Err(format!(
-                "\"{name}\" is not a supported format (MP4, WebM, MKV, MOV, WMV, AVI, M4V, PNG, JPG, WebP, BMP)."
+                "\"{name}\" is not a supported format (MP4, WebM, MKV, MOV, WMV, AVI, M4V, PNG, JPG, WebP, BMP, HLSL)."
             ));
         }
         Ok(())

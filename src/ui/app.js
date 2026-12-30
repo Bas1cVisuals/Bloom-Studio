@@ -639,7 +639,7 @@
       if (thumb) {
         const prevSrc = thumb.dataset.src || "";
         const nextSrc = tUrl || "";
-        const phKind = wp ? (wp.kind === "video" ? "play" : "image") : "monitor";
+        const phKind = wp ? (wp.kind === "video" || wp.kind === "scene" ? "play" : "image") : "monitor";
         if (prevSrc !== nextSrc || (!tUrl && thumb.dataset.ph !== phKind)) {
           thumb.dataset.src = nextSrc;
           thumb.dataset.ph = tUrl ? "" : phKind;
@@ -660,12 +660,16 @@
         const monPaused =
           Array.isArray(state.paused_monitors) && state.paused_monitors.includes(m.id);
         const statusTag = wp
-          ? wp.kind === "video" || wp.kind === "shader"
+          ? wp.kind === "video" || wp.kind === "shader" || wp.kind === "package" || wp.kind === "scene"
             ? monPaused
               ? "Paused (Fullscreen)"
               : state.pause_reason === "none"
               ? wp.kind === "shader"
                 ? "Shader · Live"
+                : wp.kind === "package"
+                ? "Package · Native"
+                : wp.kind === "scene"
+                ? "HTML · Live"
                 : "Live"
               : "Paused"
             : "Static"
@@ -693,7 +697,7 @@
     } else {
       state.per_monitor = { ...state.per_monitor, [monitorId]: id };
     }
-    if ((wp.kind === "video" || wp.kind === "shader") && state.platform.supports_live !== false) {
+    if ((wp.kind === "video" || wp.kind === "shader" || wp.kind === "package" || wp.kind === "scene") && state.platform.supports_live !== false) {
       state.has_live = true;
       state.pause_reason = "none";
     }
@@ -731,7 +735,20 @@
     const activeItem = getActiveForSelection();
 
     const showCosmic = state.settings.show_cosmic !== false;
-    const visibleAll = state.wallpapers.filter((item) => showCosmic || !item.builtin || item.shader);
+    const htmlEnabled = !!state.settings.enable_html_pages;
+    if (!htmlEnabled && filter === "scene") {
+      filter = "all";
+      document.querySelectorAll(".filter-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.filter === "all");
+      });
+    }
+    const filterHtmlBtn = $("filter-html-btn");
+    if (filterHtmlBtn) filterHtmlBtn.classList.toggle("hidden", !htmlEnabled);
+    const addHtmlBtn = $("add-scene-btn");
+    if (addHtmlBtn) addHtmlBtn.classList.toggle("hidden", !htmlEnabled);
+    const visibleAll = state.wallpapers.filter(
+      (item) => (showCosmic || !item.builtin || item.shader) && (htmlEnabled || item.kind !== "scene")
+    );
     const items = visibleAll.filter((item) => {
       if (filter !== "all" && item.kind !== filter) return false;
       if (query && !item.name.toLowerCase().includes(query)) return false;
@@ -810,7 +827,7 @@
         fb.className = "thumb-fallback";
         const fbKind = item.missing
           ? "alert"
-          : item.kind === "video" || item.kind === "shader"
+          : item.kind === "video" || item.kind === "shader" || item.kind === "scene"
           ? "play"
           : "image";
         fb.appendChild(createSvgIcon(fbKind, 22));
@@ -818,7 +835,8 @@
       }
 
       const unsupportedLive =
-        (item.kind === "video" || item.kind === "shader") && state.platform.supports_live === false;
+        (item.kind === "video" || item.kind === "shader" || item.kind === "package" || item.kind === "scene") &&
+        state.platform.supports_live === false;
       const badge = document.createElement("span");
       if (item.missing) {
         badge.className = "kind-badge missing";
@@ -831,6 +849,14 @@
         badge.className = "kind-badge shader-badge";
         badge.appendChild(createSvgIcon("sparkle", 10));
         badge.appendChild(document.createTextNode("Shader"));
+      } else if (item.kind === "package") {
+        badge.className = "kind-badge pkg-badge";
+        badge.appendChild(createSvgIcon("sparkle", 10));
+        badge.appendChild(document.createTextNode("Pkg"));
+      } else if (item.kind === "scene") {
+        badge.className = "kind-badge scene-badge";
+        badge.appendChild(createSvgIcon("sparkle", 10));
+        badge.appendChild(document.createTextNode("HTML"));
       } else if (item.builtin) {
         badge.className = "kind-badge builtin-badge";
         badge.appendChild(createSvgIcon("sparkle", 10));
@@ -901,8 +927,29 @@
     if (shouldReveal) gridAnimatedOnce = true;
   }
 
+  function renderResourcePill() {
+    const pill = $("resource-pill");
+    if (!pill) return;
+    const r = state.resources;
+    if (!r || !r.resolution_label) {
+      pill.classList.add("hidden");
+      return;
+    }
+    const parts = [r.resolution_label];
+    if (typeof r.vram_mb === "number" && r.vram_mb > 0.1) {
+      parts.push(`${r.vram_mb.toFixed(1)} MB VRAM`);
+    }
+    if (typeof r.ram_mb === "number" && r.ram_mb > 0.1) {
+      parts.push(`${Math.round(r.ram_mb)} MB RAM`);
+    }
+    parts.push(r.browser_procs > 0 ? `${r.browser_procs} WebView2` : "0 browser");
+    pill.textContent = parts.join(" · ");
+    pill.classList.remove("hidden");
+  }
+
   function renderDock() {
     const active = getActiveForSelection();
+    renderResourcePill();
     $("dock-title").textContent = active ? active.name : "No wallpaper active";
 
     const thumbImg = $("dock-thumb-img");
@@ -940,17 +987,34 @@
 
     playBtn.disabled = !state.has_live;
     const isShader = !!(active && active.shader);
-    muteBtn.disabled = !state.has_live || isShader;
-    muteBtn.classList.toggle("hidden", isShader);
-    volSlider.disabled = !state.has_live;
+    const isPkg = !!(active && active.kind === "package");
+    const isScene = !!(active && active.kind === "scene");
+    const pkgHasAudio = !!(isPkg && state.resources && state.resources.pkg_has_audio);
+    const pkgTracks = (state.resources && state.resources.pkg_tracks) || 0;
+    const hideAudio = isShader || (isPkg && !pkgHasAudio);
+    muteBtn.disabled = !state.has_live || hideAudio;
+    muteBtn.classList.toggle("hidden", hideAudio);
+    volSlider.disabled = !state.has_live || hideAudio;
     const volWrap = $("hero-vol-wrap");
     const shaderWrap = $("hero-shader-wrap");
     const spClkTop = $("shader-clock-btn");
     if (spClkTop) {
-      spClkTop.classList.toggle("hidden", !isShader);
-      spClkTop.classList.toggle("active", !!(isShader && state.settings.clock && state.settings.clock.enabled));
+      spClkTop.classList.toggle("hidden", false);
+      spClkTop.classList.toggle("active", !!(state.settings.clock && state.settings.clock.enabled));
     }
-    if (volWrap) volWrap.classList.toggle("hidden", isShader);
+    const scIntBtn = $("scene-interactive-btn");
+    if (scIntBtn) {
+      const interOn = state.settings.scene_interactive !== false;
+      scIntBtn.classList.toggle("hidden", !isScene);
+      scIntBtn.classList.toggle("active", isScene && interOn);
+      const scIntLbl = $("scene-interactive-label");
+      if (scIntLbl) scIntLbl.textContent = interOn ? "Cursor On" : "Cursor Off";
+    }
+    const scTrackBtn = $("scene-track-btn");
+    if (scTrackBtn) scTrackBtn.classList.toggle("hidden", !(isScene || (pkgHasAudio && pkgTracks > 1)));
+    const scWrap = $("hero-scene-wrap");
+    if (scWrap) scWrap.classList.toggle("hidden", !isScene);
+    if (volWrap) volWrap.classList.toggle("hidden", hideAudio);
     if (shaderWrap) {
       shaderWrap.classList.toggle("hidden", !isShader);
       if (isShader) {
@@ -988,7 +1052,9 @@
     if (muteOff) muteOff.classList.toggle("hidden", !isMuted);
     if (muteOn) muteOn.classList.toggle("hidden", isMuted);
 
-    volSlider.value = Math.round((state.settings.volume ?? 0.4) * 100);
+    if (document.activeElement !== volSlider) {
+      volSlider.value = Math.round((state.settings.volume ?? 0.4) * 100);
+    }
   }
 
   function renderTheme() {
@@ -1032,6 +1098,15 @@
     if (hkRow) hkRow.classList.toggle("hidden", state.global_hotkeys_supported === false);
     const sc = $("opt-show-cosmic");
     if (sc) sc.checked = state.settings.show_cosmic !== false;
+    const hp = $("opt-html-pages");
+    const htmlOn = !!state.settings.enable_html_pages;
+    if (hp) hp.checked = htmlOn;
+    const siRow = $("setting-row-scene-interactive");
+    if (siRow) siRow.classList.toggle("hidden", !htmlOn);
+    const si = $("opt-scene-interactive");
+    if (si) si.checked = state.settings.scene_interactive !== false;
+    const ar = $("opt-audio-reactive");
+    if (ar) ar.checked = !!state.settings.shader_audio_reactive;
     renderClockSettings();
   }
 
@@ -1165,14 +1240,31 @@
     return !!(m && !m.classList.contains("hidden") && !m.classList.contains("closing"));
   }
 
+  let clockPreviewLastAt = 0;
+  let clockPreviewLastSec = -1;
+
   function startClockPreviewLoop() {
     if (clockPreviewRaf) return;
-    const step = () => {
+    clockPreviewLastAt = 0;
+    clockPreviewLastSec = -1;
+    const step = (ts) => {
       if (!isClockOpen()) {
         clockPreviewRaf = null;
         return;
       }
-      renderClockPreviewSvg();
+      const c = getClockState();
+      const nowSec = Math.floor(Date.now() / 1000);
+      const isSmoothAnalog = c.style === "analog" && c.smooth_sweep && c.show_seconds;
+      const isPulseColon = c.style !== "analog" && c.style !== "font" && c.colon_mode === "pulse" && c.blink_colon;
+      const minGap = isSmoothAnalog ? 33 : isPulseColon ? 83 : 0;
+      const shouldDraw = minGap > 0
+        ? (ts - clockPreviewLastAt >= minGap)
+        : (nowSec !== clockPreviewLastSec);
+      if (shouldDraw) {
+        clockPreviewLastAt = ts;
+        clockPreviewLastSec = nowSec;
+        renderClockPreviewSvg();
+      }
       clockPreviewRaf = requestAnimationFrame(step);
     };
     clockPreviewRaf = requestAnimationFrame(step);
@@ -1498,7 +1590,7 @@
     if (hint) {
       hint.textContent = c.enabled
         ? `Drag to move · ${Math.round(c.pos_x * 100)}%, ${Math.round(c.pos_y * 100)}%`
-        : "Clock is off — toggle top-right to display on shader";
+        : "Clock is off — toggle top-right to display on your desktop";
     }
   }
 
@@ -1938,6 +2030,40 @@
   let obCosmicChoice = "2k";
 
   let obTab = "appearance";
+  let obEngMode = "static";
+
+  const OB_ENGINE_SPECS = {
+    static: {
+      renderer: "Windows IDesktopWallpaper API",
+      mem: "0% GPU loop · 0 browser processes",
+      supports: "PNG, JPG, WebP, BMP + Universal Clock overlay",
+      limits: "Still images only — zero background animation",
+    },
+    live: {
+      renderer: "D3D11 + DirectComposition + Media Foundation",
+      mem: "1 shared decoder across synced monitors · 0 browser",
+      supports: "MP4, WebM, MKV, MOV, WMV, AVI, Cosmic 1K–4K",
+      limits: "Non-interactive video playback; auto-pauses in games",
+    },
+    shader: {
+      renderer: "Native Direct3D 11 HLSL (ps_5_0)",
+      mem: "Tiny GPU draw · 0 browser processes",
+      supports: "Built-in & custom .hlsl, audio-reactive, inline Clock",
+      limits: "Procedural shaders only (no external JS/Workshop UI)",
+    },
+    package: {
+      renderer: "Native Rust PKGV00xx + D3D11 + Media Foundation",
+      mem: "Display-native VRAM (e.g. 14–127 MB) · 0 browser",
+      supports: "Sideloaded scene.pkg, puppets, sway, shaders, .ogg audio",
+      limits: "No arbitrary SceneScript JS VM or full particle editor",
+    },
+    scene: {
+      renderer: "Optional WebView2 (OFF by default)",
+      mem: "~150–300 MB+ RAM while active (Chromium process)",
+      supports: "Interactive HTML/WebGL pages, cursor, audio",
+      limits: "Windows only · Enable in Setup or Settings when needed",
+    },
+  };
 
   function recommendedCosmicTier() {
     let maxW = 0;
@@ -2016,6 +2142,15 @@
         cosmicStatus.textContent = `Downloads once after setup and caches ${obCosmicChoice.toUpperCase()} for offline playback.`;
       }
     }
+
+    el.querySelectorAll(".ob-eng-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.obEng === obEngMode);
+    });
+    const spec = OB_ENGINE_SPECS[obEngMode] || OB_ENGINE_SPECS.static;
+    if ($("ob-eng-renderer")) $("ob-eng-renderer").textContent = spec.renderer;
+    if ($("ob-eng-mem")) $("ob-eng-mem").textContent = spec.mem;
+    if ($("ob-eng-supports")) $("ob-eng-supports").textContent = spec.supports;
+    if ($("ob-eng-limits")) $("ob-eng-limits").textContent = spec.limits;
   }
 
   function openOnboarding() {
@@ -2030,6 +2165,8 @@
     obCosmicChoice = cached.length > 0 ? (state.cosmic.installed_tier || recommendedCosmicTier()) : recommendedCosmicTier();
     const stCheck = $("ob-startup");
     if (stCheck) stCheck.checked = !!state.settings.launch_on_startup;
+    const hpCheck = $("ob-html-pages");
+    if (hpCheck) hpCheck.checked = !!state.settings.enable_html_pages;
     obStep = 0;
     el.querySelectorAll(".ob-view").forEach((v) => v.classList.remove("active"));
     el.classList.remove("hidden", "closing");
@@ -2059,6 +2196,7 @@
   function closeOnboardingAndSave(openPickerAfter = false) {
     hideOnboarding();
     const startupChecked = $("ob-startup") ? !!$("ob-startup").checked : !!state.settings.launch_on_startup;
+    const htmlPagesChecked = $("ob-html-pages") ? !!$("ob-html-pages").checked : !!state.settings.enable_html_pages;
     const presetPatch =
       obPreset === "gaming"
         ? { pause_on_fullscreen: true, pause_on_battery: true, eco_mode: true, muted: true }
@@ -2071,12 +2209,14 @@
       ...state.settings,
       ...presetPatch,
       launch_on_startup: startupChecked,
+      enable_html_pages: htmlPagesChecked,
       show_cosmic: showCosmicNow,
       onboarding_completed: true,
     };
     post("update_settings", {
       ...presetPatch,
       launch_on_startup: startupChecked,
+      enable_html_pages: htmlPagesChecked,
       show_cosmic: showCosmicNow,
       onboarding_completed: true,
     });
@@ -2111,6 +2251,11 @@
       updateObUi();
     }
   }
+
+  window.__AURAPAPER_STATS__ = (r) => {
+    state.resources = r;
+    renderResourcePill();
+  };
 
   window.__AURAPAPER_SYNC__ = (next) => {
     const prev = state;
@@ -2173,6 +2318,36 @@
   };
 
   $("add-btn").onclick = () => post("pick_files");
+  if ($("add-scene-btn")) {
+    $("add-scene-btn").onclick = () => post("pick_scene_folder");
+  }
+  if ($("scene-interactive-btn")) {
+    $("scene-interactive-btn").onclick = () => {
+      const next = !(state.settings.scene_interactive !== false);
+      state.settings.scene_interactive = next;
+      renderDock();
+      renderSettings();
+      post("update_settings", { scene_interactive: next });
+      showToast(next ? "Desktop cursor enabled for scene" : "Desktop cursor paused for scene");
+    };
+  }
+  if ($("scene-track-btn")) {
+    $("scene-track-btn").onclick = () => {
+      if (state.settings.muted) {
+        state.settings.muted = false;
+        renderDock();
+        post("update_settings", { muted: false });
+      }
+      post("scene_control", { action: "cycle_track", value: null });
+      showToast("Switched scene track");
+    };
+  }
+  if ($("scene-speed")) {
+    $("scene-speed").oninput = (e) => {
+      const val = Number(e.target.value) / 100;
+      post("scene_control", { action: "speed", value: val });
+    };
+  }
   $("empty-add-btn").onclick = () => post("pick_files");
   $("eco-pill-btn").onclick = () => {
     const next = !state.settings.eco_mode;
@@ -2249,14 +2424,31 @@
     renderDock();
     post("update_settings", { muted: nextMuted });
   };
+  let pendingVolMuteDirty = false;
   $("volume-slider").oninput = (e) => {
     pendingVol = Number(e.target.value) / 100;
     state.settings.volume = pendingVol;
+    const autoMute = pendingVol <= 0.001;
+    if (!!state.settings.muted !== autoMute) {
+      state.settings.muted = autoMute;
+      pendingVolMuteDirty = true;
+      const muteLabel = $("mute-label");
+      const muteOff = $("mute-icon-off");
+      const muteOn = $("mute-icon-on");
+      if (muteLabel) muteLabel.textContent = autoMute ? "Muted" : "Audio";
+      if (muteOff) muteOff.classList.toggle("hidden", !autoMute);
+      if (muteOn) muteOn.classList.toggle("hidden", autoMute);
+    }
     if (!volRafPending) {
       volRafPending = true;
       requestAnimationFrame(() => {
         volRafPending = false;
-        post("update_settings", { volume: pendingVol });
+        if (pendingVolMuteDirty) {
+          pendingVolMuteDirty = false;
+          post("update_settings", { muted: !!state.settings.muted, volume: pendingVol });
+        } else {
+          post("update_settings", { volume: pendingVol });
+        }
       });
     }
   };
@@ -2352,6 +2544,9 @@
     });
     obEl.querySelectorAll(".ob-cosmic-card").forEach((c) => {
       c.onclick = () => { obCosmicChoice = c.dataset.obCosmic; updateObUi(); };
+    });
+    obEl.querySelectorAll(".ob-eng-tab").forEach((t) => {
+      t.onclick = () => { obEngMode = t.dataset.obEng; updateObUi(); };
     });
     const startBtn = $("ob-start");
     if (startBtn) startBtn.onclick = () => showObView(1);
@@ -2618,6 +2813,30 @@
     state.settings.pause_on_battery = e.target.checked;
     post("update_settings", { pause_on_battery: e.target.checked });
   };
+  if ($("opt-html-pages")) {
+    $("opt-html-pages").onchange = (e) => {
+      const on = e.target.checked;
+      state.settings.enable_html_pages = on;
+      renderGrid();
+      renderSettings();
+      post("update_settings", { enable_html_pages: on });
+      showToast(on ? "Optional HTML Pages enabled" : "HTML Pages disabled — native mode");
+    };
+  }
+  if ($("opt-scene-interactive")) {
+    $("opt-scene-interactive").onchange = (e) => {
+      state.settings.scene_interactive = e.target.checked;
+      renderDock();
+      post("update_settings", { scene_interactive: e.target.checked });
+    };
+  }
+  if ($("opt-audio-reactive")) {
+    $("opt-audio-reactive").onchange = (e) => {
+      state.settings.shader_audio_reactive = e.target.checked;
+      post("update_settings", { shader_audio_reactive: e.target.checked });
+      showToast(e.target.checked ? "Audio reactivity enabled" : "Audio reactivity disabled");
+    };
+  }
   $("opt-eco").onchange = (e) => {
     state.settings.eco_mode = e.target.checked;
     renderPlatform();

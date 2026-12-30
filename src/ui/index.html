@@ -21,7 +21,7 @@
           </svg>
         </div>
         <div class="drop-title">Drop to add wallpaper</div>
-        <div class="drop-sub">MP4 · WebM · MKV · MOV · PNG · JPG · WebP</div>
+        <div class="drop-sub">MP4 · WebM · MKV · MOV · PNG · JPG · WebP · .hlsl · Scene Folder / .pkg</div>
       </div>
     </div>
 
@@ -71,6 +71,13 @@
               <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"></path>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
             </svg>
+          </button>
+          <button id="add-scene-btn" class="ctrl-pill header-pill hidden" title="Add optional browser-backed HTML/WebGL page folder" aria-label="Add HTML Page">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path>
+              <path d="M12 10.5v5M9.5 13h5"></path>
+            </svg>
+            <span>Add HTML</span>
           </button>
           <button id="add-btn" class="btn-primary">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -126,7 +133,10 @@
 
             <div class="hero-overlay">
               <div class="hero-row-top">
-                <span id="desk-hint" class="glass-chip">Ready</span>
+                <div class="hero-chips-left">
+                  <span id="desk-hint" class="glass-chip">Ready</span>
+                  <span id="resource-pill" class="glass-chip resource-chip hidden" title="Live measured process RAM, package GPU VRAM, and browser process count"></span>
+                </div>
                 <div class="hero-quick-ctrls">
                   <button id="play-pause-btn" class="glass-btn" title="Pause / Resume (Space)">
                     <svg id="play-pause-icon-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -150,12 +160,21 @@
                     </svg>
                     <span id="mute-label">Muted</span>
                   </button>
-                  <button id="shader-clock-btn" type="button" class="glass-btn hidden" title="Open Clock Studio">
+                  <button id="shader-clock-btn" type="button" class="glass-btn" title="Open Clock Studio (works on every wallpaper)">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <circle cx="12" cy="12" r="9"></circle>
                       <path d="M12 7.2V12l3.2 2"></path>
                     </svg>
                     <span>Clock</span>
+                  </button>
+                  <button id="scene-track-btn" type="button" class="glass-btn hidden" title="Cycle scene background music track">
+                    <span>Track</span>
+                  </button>
+                  <button id="scene-interactive-btn" type="button" class="glass-btn hidden" title="Forward desktop cursor &amp; clicks to active scene">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4 4l7.07 17 2.51-7.39L21 11.07Z"></path>
+                    </svg>
+                    <span id="scene-interactive-label">Cursor</span>
                   </button>
                   <button id="clear-btn" class="glass-btn" title="Stop live wallpaper" aria-label="Stop live wallpaper">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -180,6 +199,9 @@
                 </div>
                 <div class="hero-vol-wrap" id="hero-vol-wrap">
                   <input id="volume-slider" class="slider-hero" type="range" min="0" max="100" value="40" title="Volume" aria-label="Volume" />
+                </div>
+                <div class="hero-shader-wrap hidden" id="hero-scene-wrap" aria-label="Scene controls">
+                  <label class="shader-ctrl"><span>Speed</span><input id="scene-speed" class="slider-hero slider-mini" type="range" min="0" max="250" value="100" /></label>
                 </div>
                 <div class="hero-shader-wrap hidden" id="hero-shader-wrap" aria-label="Shader controls">
                   <label class="shader-ctrl"><span>Speed</span><input id="shader-speed" class="slider-hero slider-mini" type="range" min="20" max="250" value="100" /></label>
@@ -213,9 +235,11 @@
               <span class="bento-label">Collection</span>
               <div class="filters" role="tablist">
                 <button class="filter-btn active" data-filter="all">All</button>
+                <button class="filter-btn" data-filter="static">Static</button>
                 <button class="filter-btn" data-filter="video">Live</button>
                 <button class="filter-btn" data-filter="shader">Shaders</button>
-                <button class="filter-btn" data-filter="static">Static</button>
+                <button class="filter-btn" data-filter="package">Packages</button>
+                <button class="filter-btn hidden" id="filter-html-btn" data-filter="scene">HTML Pages</button>
               </div>
               <div id="cosmic-tier-bar" class="cosmic-tier-bar" title="Download encrypted Cosmic live wallpaper pack (in-app only)">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" class="cosmic-tier-ico" aria-hidden="true">
@@ -400,6 +424,30 @@
                 <input type="checkbox" id="opt-eco" class="toggle" />
               </label>
 
+              <label id="setting-row-html-pages" class="setting-row">
+                <div>
+                  <div class="setting-title">HTML Pages (optional WebView2)</div>
+                  <div class="setting-desc">Enable browser-backed HTML/WebGL wallpapers (~150–300 MB+ RAM while active). Off keeps Bloom 100% native.</div>
+                </div>
+                <input type="checkbox" id="opt-html-pages" class="toggle" />
+              </label>
+
+              <label id="setting-row-scene-interactive" class="setting-row hidden">
+                <div>
+                  <div class="setting-title">HTML page cursor input</div>
+                  <div class="setting-desc">Forward mouse hover and clicks on bare desktop to active HTML Pages</div>
+                </div>
+                <input type="checkbox" id="opt-scene-interactive" class="toggle" />
+              </label>
+
+              <label id="setting-row-audio-reactive" class="setting-row">
+                <div>
+                  <div class="setting-title">Audio-reactive shaders &amp; scenes</div>
+                  <div class="setting-desc">Low-overhead WASAPI loopback bass/mid/treble feed (runs only while active)</div>
+                </div>
+                <input type="checkbox" id="opt-audio-reactive" class="toggle" />
+              </label>
+
               <div class="setting-row">
                 <div>
                   <div class="setting-title">Optimize memory</div>
@@ -543,35 +591,49 @@
           </div>
         </div>
 
-        <div class="modal-body">
-          <!-- Interactive Live 16:9 Placement Stage -->
-          <div class="clock-stage-wrap">
-            <div id="clock-stage" class="clock-stage" role="application" aria-label="Drag to reposition clock">
-              <img id="clock-stage-bg" class="clock-stage-bg hidden" alt="" />
-              <div class="clock-stage-grid" aria-hidden="true"></div>
-              <div id="clock-snap-x" class="clock-snap clock-snap-x hidden" aria-hidden="true"></div>
-              <div id="clock-snap-y" class="clock-snap clock-snap-y hidden" aria-hidden="true"></div>
-              <svg id="clock-preview-svg" class="clock-preview-svg" viewBox="0 0 960 540" aria-hidden="true"></svg>
-              <span id="clock-stage-hint" class="clock-stage-hint">Drag anywhere to position · Live on shader</span>
+        <div class="clock-studio-body">
+          <!-- Left Pane: Pinned Full 16:9 Live Preview -->
+          <div class="clock-left-pane">
+            <div class="clock-stage-wrap">
+              <div id="clock-stage" class="clock-stage" role="application" aria-label="Drag to reposition clock">
+                <img id="clock-stage-bg" class="clock-stage-bg hidden" alt="" />
+                <div class="clock-stage-grid" aria-hidden="true"></div>
+                <div id="clock-snap-x" class="clock-snap clock-snap-x hidden" aria-hidden="true"></div>
+                <div id="clock-snap-y" class="clock-snap clock-snap-y hidden" aria-hidden="true"></div>
+                <svg id="clock-preview-svg" class="clock-preview-svg" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+                <span id="clock-stage-hint" class="clock-stage-hint">Drag anywhere to position · Live preview</span>
+              </div>
+              <div class="clock-stage-controls">
+                <div class="clock-stage-group">
+                  <span class="clock-mini-label">Anchor</span>
+                  <div class="clock-anchors" role="group" aria-label="Clock anchor presets">
+                    <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.18" data-cy="0.18">Top-L</button>
+                    <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.50" data-cy="0.18">Top</button>
+                    <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.82" data-cy="0.18">Top-R</button>
+                    <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.50" data-cy="0.50">Center</button>
+                    <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.18" data-cy="0.82">Bot-L</button>
+                    <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.50" data-cy="0.82">Bot</button>
+                    <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.82" data-cy="0.82">Bot-R</button>
+                  </div>
+                </div>
+                <div class="clock-stage-group">
+                  <span class="clock-mini-label">Presets</span>
+                  <div class="clock-presets" role="group" aria-label="Quick presets">
+                    <button type="button" class="pl-chip clock-preset-btn" data-clock-preset="minimal">Minimal</button>
+                    <button type="button" class="pl-chip clock-preset-btn" data-clock-preset="type">Clean Type</button>
+                    <button type="button" class="pl-chip clock-preset-btn" data-clock-preset="desk">Desk LED</button>
+                    <button type="button" class="pl-chip clock-preset-btn" data-clock-preset="braun">Braun Dial</button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="clock-stage-bar">
-              <div class="clock-anchors" role="group" aria-label="Clock anchor presets">
-                <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.18" data-cy="0.18">Top-L</button>
-                <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.50" data-cy="0.18">Top</button>
-                <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.82" data-cy="0.18">Top-R</button>
-                <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.50" data-cy="0.50">Center</button>
-                <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.18" data-cy="0.82">Bot-L</button>
-                <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.50" data-cy="0.82">Bot</button>
-                <button type="button" class="pl-chip clock-anchor-btn" data-cx="0.82" data-cy="0.82">Bot-R</button>
-              </div>
-              <div class="clock-presets" role="group" aria-label="Quick presets">
-                <button type="button" class="pl-chip clock-preset-btn" data-clock-preset="minimal">Minimal</button>
-                <button type="button" class="pl-chip clock-preset-btn" data-clock-preset="type">Clean Type</button>
-                <button type="button" class="pl-chip clock-preset-btn" data-clock-preset="desk">Desk LED</button>
-                <button type="button" class="pl-chip clock-preset-btn" data-clock-preset="braun">Braun Dial</button>
-              </div>
+            <div class="setting-note clock-left-note">
+              Works on every wallpaper style — inline inside Shaders, and via a transparent DirectComposition GPU overlay on Static, Live, Packages, and HTML Pages.
             </div>
           </div>
+
+          <!-- Right Pane: Scrollable Controls -->
+          <div class="clock-right-pane">
 
           <!-- Face Style Selector with Bespoke Vector Art -->
           <div class="settings-group">
@@ -801,9 +863,6 @@
               </div>
             </div>
           </div>
-
-          <div class="setting-note">
-            Clock Studio renders directly inside Bloom Studio's HLSL shader wallpapers using pure math SDFs (zero font files, zero extra RAM).
           </div>
         </div>
       </div>
@@ -968,7 +1027,7 @@
                 <span class="ob-w lit">Hello.</span>
                 <span class="ob-w w2">Welcome to</span>
                 <span class="ob-w w3">Bloom Studio.</span><br />
-                <span class="ob-w dim w4">~1.9 MB native Rust.</span>
+                <span class="ob-w dim w4">v3.1.0 · ~2.4 MB native Rust.</span>
                 <span class="ob-w dim w5">Zero browser bloat.</span>
               </h1>
               <p class="ob-intro-sub ob-r d4">Multi-monitor live wallpapers that pause for games, save battery, and unload completely when closed.</p>
@@ -988,7 +1047,7 @@
             <div class="ob-split">
               <div class="ob-left">
                 <h2 class="ob-split-title">How Bloom<br />sets up</h2>
-                <p class="ob-split-sub">Three quick choices. Every setting previews live and stays editable anytime.</p>
+                <p class="ob-split-sub">Quick interactive setup. Preview every choice live and inspect how each engine runs.</p>
 
                 <div class="ob-step-pills" role="tablist">
                   <button type="button" class="ob-step-pill active" data-ob-tab="appearance">
@@ -1023,6 +1082,18 @@
                         <path d="M12 2.5 14.3 9.2 21 11.5l-6.7 2.3L12 20.5l-2.3-6.7L3 11.5l6.7-2.3L12 2.5Z"></path>
                       </svg>
                       <span>Cosmic Packs</span>
+                    </span>
+                    <svg class="ob-arr" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M7 17 17 7M9 7h8v8"></path>
+                    </svg>
+                  </button>
+                  <button type="button" class="ob-step-pill" data-ob-tab="engine">
+                    <span class="ob-pill-lead">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <path d="M12 10v6M12 7h.01"></path>
+                      </svg>
+                      <span>How It Works</span>
                     </span>
                     <svg class="ob-arr" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M7 17 17 7M9 7h8v8"></path>
@@ -1114,6 +1185,10 @@
                       <span>Launch minimized on startup</span>
                       <input type="checkbox" id="ob-startup" class="toggle" />
                     </label>
+                    <label class="ob-startup-row ob-opt-row-tight">
+                      <span>Enable optional HTML Pages (WebView2)</span>
+                      <input type="checkbox" id="ob-html-pages" class="toggle" />
+                    </label>
                   </div>
                 </div>
 
@@ -1148,6 +1223,30 @@
                       </button>
                     </div>
                     <div id="ob-cosmic-status" class="ob-cosmic-status"></div>
+                  </div>
+                </div>
+
+                <!-- Panel: Interactive Engine Guide ("How It Works") -->
+                <div class="ob-panel" data-ob-panel="engine">
+                  <div>
+                    <div class="ob-panel-kicker">Architecture · Honest Specs</div>
+                    <div class="ob-panel-head">Pick a mode to<br />inspect its engine</div>
+                  </div>
+
+                  <div>
+                    <div class="ob-eng-tabs" role="tablist" aria-label="Wallpaper engine modes">
+                      <button type="button" class="ob-eng-tab active" data-ob-eng="static">Static</button>
+                      <button type="button" class="ob-eng-tab" data-ob-eng="live">Live</button>
+                      <button type="button" class="ob-eng-tab" data-ob-eng="shader">Shaders</button>
+                      <button type="button" class="ob-eng-tab" data-ob-eng="package">Packages</button>
+                      <button type="button" class="ob-eng-tab" data-ob-eng="scene">HTML Pages</button>
+                    </div>
+                    <div class="ob-eng-card">
+                      <div class="ob-eng-row"><span class="ob-eng-k">Renderer</span><strong id="ob-eng-renderer">Windows DesktopWallpaper API</strong></div>
+                      <div class="ob-eng-row"><span class="ob-eng-k">Memory</span><strong id="ob-eng-mem">~0% GPU · 0 browser processes</strong></div>
+                      <div class="ob-eng-row"><span class="ob-eng-k">Supports</span><span id="ob-eng-supports">PNG, JPG, WebP, BMP + Universal Clock overlay</span></div>
+                      <div class="ob-eng-row"><span class="ob-eng-k">Limits</span><span id="ob-eng-limits">Still images only; no animation loop</span></div>
+                    </div>
                   </div>
                 </div>
               </div>

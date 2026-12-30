@@ -1,11 +1,21 @@
+pub mod audio;
+pub mod clock_overlay;
+pub mod pkg_audio;
+pub mod pkg_player;
 pub mod player;
+pub mod scene;
 pub mod shader;
 pub mod thumb;
 pub mod tray;
 
+pub use audio::{sample_audio_bands, set_audio_reactive_active};
+pub use clock_overlay::ClockOverlayPlayer;
+pub use pkg_player::{render_pkg_thumbnail, PkgWallpaperPlayer};
 pub use player::{init_media_foundation, shutdown_media_foundation, VideoWallpaperPlayer};
+pub use scene::{SceneOptions, SceneWallpaperPlayer};
 pub use shader::{
-    ensure_shader_thumbnail, enumerate_system_fonts, ShaderWallpaperPlayer, BUILTIN_SHADERS,
+    ensure_shader_thumbnail, enumerate_system_fonts, render_custom_shader_thumbnail,
+    ShaderOptions, ShaderWallpaperPlayer, BUILTIN_SHADERS,
 };
 pub use thumb::generate_thumbnail;
 pub use tray::{generate_icon_rgba, TrayHost};
@@ -163,6 +173,21 @@ pub fn trim_memory() {
             usize::MAX,
             SETPROCESSWORKINGSETSIZEEX_FLAGS(0),
         );
+    }
+}
+
+pub fn current_process_ram_mb() -> f32 {
+    use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+    unsafe {
+        let mut pmc = PROCESS_MEMORY_COUNTERS {
+            cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+            ..Default::default()
+        };
+        if K32GetProcessMemoryInfo(GetCurrentProcess(), &mut pmc, pmc.cb).as_bool() {
+            (pmc.WorkingSetSize as f64 / (1024.0 * 1024.0)) as f32
+        } else {
+            0.0
+        }
     }
 }
 

@@ -50,6 +50,13 @@ pub enum AppEvent {
     DragOverlay(bool),
     PickFiles,
     FilesPicked(Option<Vec<PathBuf>>),
+    PickSceneFolder,
+    SceneFolderPicked(Option<PathBuf>),
+    SyncPendingScenes,
+    SceneControl {
+        action: String,
+        value: Option<f32>,
+    },
     AddFiles(Vec<PathBuf>),
     RelocateFile(String),
     FileRelocated {
@@ -126,6 +133,9 @@ pub struct SettingsPatch {
     pub global_hotkeys: Option<bool>,
     pub shader_params: Option<crate::config::ShaderParams>,
     pub clock: Option<crate::config::ClockConfig>,
+    pub scene_interactive: Option<bool>,
+    pub shader_audio_reactive: Option<bool>,
+    pub enable_html_pages: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -133,6 +143,7 @@ pub struct SettingsPatch {
 enum UiCommand {
     Ready,
     PickFiles,
+    PickSceneFolder,
     Relocate {
         id: String,
     },
@@ -162,6 +173,10 @@ enum UiCommand {
     },
     UpdateShaderParams {
         params: crate::config::ShaderParams,
+    },
+    SceneControl {
+        action: String,
+        value: Option<f32>,
     },
     UpdateSettings {
         #[serde(flatten)]
@@ -193,6 +208,17 @@ struct UiWallpaperItem {
     shader: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct UiResourceStats {
+    pub ram_mb: f32,
+    pub vram_mb: f32,
+    pub resolution_label: String,
+    pub engine_label: String,
+    pub browser_procs: u32,
+    pub pkg_has_audio: bool,
+    pub pkg_tracks: usize,
+}
+
 #[derive(Serialize)]
 pub struct UiStatePayload {
     app_version: &'static str,
@@ -213,6 +239,7 @@ pub struct UiStatePayload {
     playlist: crate::config::PlaylistConfig,
     global_hotkeys_supported: bool,
     system_fonts: Vec<String>,
+    resources: UiResourceStats,
 }
 
 impl UiStatePayload {
@@ -226,14 +253,16 @@ impl UiStatePayload {
         last_error: Option<String>,
         updater: UiUpdateInfo,
         cosmic: crate::vault::UiCosmicInfo,
+        resources: UiResourceStats,
     ) -> Self {
         let wallpapers = config
             .wallpapers
             .iter()
             .map(|w| {
                 let vault = crate::vault::is_vault_path(&w.path);
-                let shader = crate::config::is_shader_path(&w.path);
-                let builtin = vault || shader;
+                let builtin_shader = crate::config::is_shader_path(&w.path);
+                let shader = builtin_shader || w.kind == WallpaperKind::Shader;
+                let builtin = vault || builtin_shader;
                 let thumb_name = if vault {
                     crate::vault::vault_id_from_path(&w.path).map(|id| format!("{id}.jpg"))
                 } else {
@@ -274,6 +303,7 @@ impl UiStatePayload {
             playlist: config.playlist.clone(),
             global_hotkeys_supported: cfg!(target_os = "windows"),
             system_fonts: crate::platform::enumerate_system_fonts(),
+            resources,
         }
     }
 }
@@ -340,6 +370,9 @@ impl UiWindow {
                         UiCommand::PickFiles => {
                             let _ = ipc_proxy.send_event(AppEvent::PickFiles);
                         }
+                        UiCommand::PickSceneFolder => {
+                            let _ = ipc_proxy.send_event(AppEvent::PickSceneFolder);
+                        }
                         UiCommand::Relocate { id } => {
                             let _ = ipc_proxy.send_event(AppEvent::RelocateFile(id));
                         }
@@ -379,6 +412,10 @@ impl UiWindow {
                         }
                         UiCommand::UpdateShaderParams { params } => {
                             let _ = ipc_proxy.send_event(AppEvent::UpdateShaderParams(params));
+                        }
+                        UiCommand::SceneControl { action, value } => {
+                            let _ =
+                                ipc_proxy.send_event(AppEvent::SceneControl { action, value });
                         }
                         UiCommand::UpdateSettings { patch } => {
                             let _ = ipc_proxy.send_event(AppEvent::UpdateSettings(patch));
@@ -457,6 +494,16 @@ impl UiWindow {
             let script = format!(
                 "window.__AURAPAPER_SYNC__ && window.__AURAPAPER_SYNC__({});",
                 safe_json
+            );
+            let _ = self.webview.evaluate_script(&script);
+        }
+    }
+
+    pub fn push_stats(&self, stats: &UiResourceStats) {
+        if let Ok(json) = serde_json::to_string(stats) {
+            let script = format!(
+                "window.__AURAPAPER_STATS__ && window.__AURAPAPER_STATS__({});",
+                json
             );
             let _ = self.webview.evaluate_script(&script);
         }
@@ -675,6 +722,7 @@ mod tests {
                 cached_tiers: Vec::new(),
                 state: crate::vault::CosmicPackState::Idle,
             },
+            UiResourceStats::default(),
         );
         let json = serde_json::to_value(&payload).unwrap();
         let arr = json["wallpapers"].as_array().unwrap();

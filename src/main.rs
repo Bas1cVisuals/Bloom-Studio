@@ -1,7 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod config;
+mod pkg_engine;
+mod pkg_shader;
 mod platform;
+mod scene_server;
 mod ui;
 mod updater;
 mod vault;
@@ -166,7 +169,10 @@ fn compute_reconcile_plan(
                             .push((Some(mon.id.clone()), item.path.clone()));
                     }
                 }
-                WallpaperKind::Video | WallpaperKind::Shader => {
+                WallpaperKind::Video
+                | WallpaperKind::Shader
+                | WallpaperKind::Package
+                | WallpaperKind::Scene => {
                     seen_desired_videos.insert(mon.id.clone());
                     let bounds = (mon.left, mon.top, mon.width, mon.height);
                     let target_path = normalize_windows_path(item.path.clone());
@@ -198,6 +204,29 @@ fn compute_reconcile_plan(
     plan
 }
 
+fn is_clock_only_patch(patch: &SettingsPatch) -> bool {
+    patch.clock.is_some()
+        && patch.fit_mode.is_none()
+        && patch.theme.is_none()
+        && patch.accent.is_none()
+        && patch.muted.is_none()
+        && patch.volume.is_none()
+        && patch.pause_on_fullscreen.is_none()
+        && patch.per_monitor_fullscreen.is_none()
+        && patch.pause_on_battery.is_none()
+        && patch.eco_mode.is_none()
+        && patch.launch_on_startup.is_none()
+        && patch.start_minimized.is_none()
+        && patch.apply_to_all.is_none()
+        && patch.show_cosmic.is_none()
+        && patch.onboarding_completed.is_none()
+        && patch.global_hotkeys.is_none()
+        && patch.shader_params.is_none()
+        && patch.scene_interactive.is_none()
+        && patch.shader_audio_reactive.is_none()
+        && patch.enable_html_pages.is_none()
+}
+
 fn is_volume_only_patch(patch: &SettingsPatch) -> bool {
     patch.volume.is_some()
         && patch.fit_mode.is_none()
@@ -216,6 +245,9 @@ fn is_volume_only_patch(patch: &SettingsPatch) -> bool {
         && patch.global_hotkeys.is_none()
         && patch.shader_params.is_none()
         && patch.clock.is_none()
+        && patch.scene_interactive.is_none()
+        && patch.shader_audio_reactive.is_none()
+        && patch.enable_html_pages.is_none()
 }
 
 fn should_start_minimized(
@@ -235,6 +267,10 @@ enum ActivePlayer {
     Video(VideoWallpaperPlayer),
     #[cfg(target_os = "windows")]
     Shader(Box<crate::platform::ShaderWallpaperPlayer>),
+    #[cfg(target_os = "windows")]
+    Package(Box<crate::platform::PkgWallpaperPlayer>),
+    #[cfg(target_os = "windows")]
+    Scene(Box<crate::platform::SceneWallpaperPlayer>),
 }
 
 impl ActivePlayer {
@@ -243,6 +279,10 @@ impl ActivePlayer {
             Self::Video(v) => v.monitor_bounds(),
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.monitor_bounds(),
+            #[cfg(target_os = "windows")]
+            Self::Package(pk) => pk.monitor_bounds(),
+            #[cfg(target_os = "windows")]
+            Self::Scene(sc) => sc.monitor_bounds(),
         }
     }
 
@@ -251,6 +291,10 @@ impl ActivePlayer {
             Self::Video(v) => v.source_path().to_path_buf(),
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.source_path(),
+            #[cfg(target_os = "windows")]
+            Self::Package(pk) => pk.source_path(),
+            #[cfg(target_os = "windows")]
+            Self::Scene(sc) => sc.source_path(),
         }
     }
 
@@ -258,7 +302,7 @@ impl ActivePlayer {
         match self {
             Self::Video(v) => v.is_errored(),
             #[cfg(target_os = "windows")]
-            Self::Shader(_) => false,
+            Self::Shader(_) | Self::Package(_) | Self::Scene(_) => false,
         }
     }
 
@@ -276,7 +320,7 @@ impl ActivePlayer {
                 }
             }
             #[cfg(target_os = "windows")]
-            Self::Shader(_) => false,
+            Self::Shader(_) | Self::Package(_) | Self::Scene(_) => false,
         }
     }
 
@@ -284,7 +328,7 @@ impl ActivePlayer {
     fn matches_source(&self, path: &std::path::Path) -> bool {
         match self {
             Self::Video(v) => v.matches_source(path),
-            Self::Shader(_) => false,
+            Self::Shader(_) | Self::Package(_) | Self::Scene(_) => false,
         }
     }
 
@@ -292,7 +336,15 @@ impl ActivePlayer {
     fn as_video(&self) -> Option<&VideoWallpaperPlayer> {
         match self {
             Self::Video(v) => Some(v),
-            Self::Shader(_) => None,
+            Self::Shader(_) | Self::Package(_) | Self::Scene(_) => None,
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    fn is_scene_window(&self, id: tao::window::WindowId) -> bool {
+        match self {
+            Self::Scene(sc) => sc.window_id() == id,
+            _ => false,
         }
     }
 
@@ -301,15 +353,56 @@ impl ActivePlayer {
             Self::Video(v) => v.set_fit_mode(fit_mode),
             #[cfg(target_os = "windows")]
             Self::Shader(_) => {}
+            #[cfg(target_os = "windows")]
+            Self::Package(pk) => pk.set_fit_mode(fit_mode),
+            #[cfg(target_os = "windows")]
+            Self::Scene(sc) => sc.set_fit_mode(fit_mode),
         }
     }
 
-    fn set_audio(&self, muted: bool, volume: f32) {
+    fn set_audio(&mut self, muted: bool, volume: f32) {
         match self {
             Self::Video(v) => v.set_audio(muted, volume),
             #[cfg(target_os = "windows")]
             Self::Shader(_) => {}
+            #[cfg(target_os = "windows")]
+            Self::Package(pk) => pk.set_audio(muted, volume),
+            #[cfg(target_os = "windows")]
+            Self::Scene(sc) => sc.set_audio(muted, volume),
         }
+    }
+
+    fn set_scene_interactive(&mut self, interactive: bool) {
+        #[cfg(target_os = "windows")]
+        if let Self::Scene(sc) = self {
+            sc.set_interactive(interactive);
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = interactive;
+    }
+
+    fn set_audio_reactive(&mut self, enabled: bool) {
+        #[cfg(target_os = "windows")]
+        match self {
+            Self::Shader(s) => s.set_audio_reactive(enabled),
+            Self::Scene(sc) => sc.set_audio_reactive(enabled),
+            Self::Video(_) | Self::Package(_) => {}
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = enabled;
+    }
+
+    fn run_scene_control(&mut self, action: &str, value: Option<f32>) {
+        #[cfg(target_os = "windows")]
+        match self {
+            Self::Scene(sc) => sc.run_control(action, value),
+            Self::Package(pk) if action == "cycle_track" => {
+                let _ = pk.cycle_track();
+            }
+            _ => {}
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = (action, value);
     }
 
     fn set_shader_params(
@@ -331,6 +424,10 @@ impl ActivePlayer {
             Self::Video(v) => v.set_paused(paused),
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.set_paused(paused),
+            #[cfg(target_os = "windows")]
+            Self::Package(pk) => pk.set_paused(paused),
+            #[cfg(target_os = "windows")]
+            Self::Scene(sc) => sc.set_paused(paused),
         }
     }
 
@@ -339,6 +436,10 @@ impl ActivePlayer {
             Self::Video(v) => v.tick_frame(),
             #[cfg(target_os = "windows")]
             Self::Shader(s) => s.tick_frame(),
+            #[cfg(target_os = "windows")]
+            Self::Package(pk) => pk.tick_frame(),
+            #[cfg(target_os = "windows")]
+            Self::Scene(sc) => sc.tick_frame(),
         }
     }
 }
@@ -348,7 +449,10 @@ struct EngineState {
     monitors: Vec<MonitorInfo>,
     host: Option<DesktopHost>,
     players: HashMap<String, ActivePlayer>,
+    #[cfg(target_os = "windows")]
+    clock_overlays: HashMap<String, crate::platform::ClockOverlayPlayer>,
     logged_first_frame: HashSet<String>,
+    last_stats_push: Instant,
     manual_paused: bool,
     fullscreen_paused: bool,
     paused_fullscreen_monitors: HashSet<String>,
@@ -369,6 +473,10 @@ struct EngineState {
     update_cancel: Arc<AtomicBool>,
     cosmic_state: crate::vault::CosmicPackState,
     cosmic_cancel: Arc<AtomicBool>,
+    #[cfg(target_os = "windows")]
+    pending_scenes: Vec<(String, PathBuf)>,
+    #[cfg(target_os = "windows")]
+    event_proxy: Option<EventLoopProxy<AppEvent>>,
 }
 
 fn log_line(msg: &str) {
@@ -444,7 +552,10 @@ impl EngineState {
             monitors,
             host,
             players: HashMap::new(),
+            #[cfg(target_os = "windows")]
+            clock_overlays: HashMap::new(),
             logged_first_frame: HashSet::new(),
+            last_stats_push: Instant::now(),
             manual_paused: false,
             fullscreen_paused: false,
             paused_fullscreen_monitors: HashSet::new(),
@@ -465,6 +576,10 @@ impl EngineState {
             update_cancel: Arc::new(AtomicBool::new(false)),
             cosmic_state: crate::vault::CosmicPackState::Idle,
             cosmic_cancel: Arc::new(AtomicBool::new(false)),
+            #[cfg(target_os = "windows")]
+            pending_scenes: Vec::new(),
+            #[cfg(target_os = "windows")]
+            event_proxy: None,
         }
     }
 
@@ -607,6 +722,8 @@ impl EngineState {
             if let Some(p) = self.players.get_mut(id) {
                 p.set_fit_mode(self.config.settings.fit_mode);
                 p.set_audio(self.config.settings.muted, self.config.settings.volume);
+                p.set_scene_interactive(self.config.settings.scene_interactive);
+                p.set_audio_reactive(self.config.settings.shader_audio_reactive);
                 p.set_shader_params(
                     self.config.settings.shader_params,
                     self.config.settings.accent,
@@ -615,6 +732,9 @@ impl EngineState {
                 p.set_paused(paused);
             }
         }
+
+        #[cfg(target_os = "windows")]
+        self.pending_scenes.clear();
 
         // Apply static targets.
         let mon_lookup: HashMap<String, &MonitorInfo> =
@@ -636,11 +756,63 @@ impl EngineState {
         }
 
         // Create live players (video or HLSL shader) only for new/changed monitors.
+        // Sideloaded WebGL2/HTML5 Scene players require the UI event loop target and are spawned via SyncPendingScenes.
         for (mon_id, path) in &plan.create_targets {
+            if path.is_dir() {
+                if !self.config.settings.enable_html_pages {
+                    self.last_error = Some(
+                        "HTML Pages is turned off in Settings to keep memory usage low."
+                            .to_string(),
+                    );
+                    continue;
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    self.pending_scenes.push((mon_id.clone(), path.clone()));
+                }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    log_line(&format!("HTML page wallpaper unsupported on this OS: {}", path.display()));
+                    self.last_error = Some(
+                        "Optional HTML Pages currently require Windows WebView2.".to_string(),
+                    );
+                }
+                continue;
+            }
             if let Some(mon) = mon_lookup.get(mon_id) {
                 if let Some(host) = self.host {
-                    let player_res: anyhow::Result<ActivePlayer> =
-                        if let Some(shader_id) = shader_id_from_path(path) {
+                    let is_pkg = crate::scene_server::is_pkg_path(path);
+                    let is_custom_hlsl = path
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("hlsl"));
+                    let player_res: anyhow::Result<ActivePlayer> = if is_pkg {
+                        #[cfg(target_os = "windows")]
+                        {
+                            crate::platform::PkgWallpaperPlayer::new(
+                                host,
+                                mon,
+                                path,
+                                self.config.settings.fit_mode,
+                                self.config.settings.eco_mode,
+                                self.config.settings.muted,
+                                self.config.settings.volume,
+                            )
+                            .map(|pk| ActivePlayer::Package(Box::new(pk)))
+                        }
+                        #[cfg(not(target_os = "windows"))]
+                        {
+                            Err(anyhow::anyhow!(
+                                "Native .pkg scene rendering requires Windows Direct3D 11."
+                            ))
+                        }
+                    } else if let Some(shader_id) = shader_id_from_path(path).or_else(|| {
+                            if is_custom_hlsl {
+                                Some(String::new())
+                            } else {
+                                None
+                            }
+                        }) {
                             #[cfg(target_os = "windows")]
                             {
                                 crate::platform::ShaderWallpaperPlayer::new(
@@ -648,9 +820,12 @@ impl EngineState {
                                     mon,
                                     path,
                                     &shader_id,
-                                    self.config.settings.shader_params,
-                                    self.config.settings.accent,
-                                    &self.config.settings.clock,
+                                    crate::platform::ShaderOptions {
+                                        params: self.config.settings.shader_params,
+                                        accent: self.config.settings.accent,
+                                        clock: &self.config.settings.clock,
+                                        audio_reactive: self.config.settings.shader_audio_reactive,
+                                    },
                                 )
                                 .map(|s| ActivePlayer::Shader(Box::new(s)))
                             }
@@ -707,6 +882,13 @@ impl EngineState {
                                     s.shader_id(),
                                     s.render_mode()
                                 ),
+                                ActivePlayer::Package(pk) => format!(
+                                    "pkg native d3d11, layers={}, vram={:.1}MB, mode={}",
+                                    pk.layer_count(),
+                                    pk.vram_mb(),
+                                    pk.render_mode()
+                                ),
+                                ActivePlayer::Scene(_) => "html page webview2".to_string(),
                             };
                             #[cfg(target_os = "windows")]
                             log_line(&format!(
@@ -741,6 +923,126 @@ impl EngineState {
             }
         }
 
+        #[cfg(target_os = "windows")]
+        if !self.pending_scenes.is_empty() {
+            if let Some(proxy) = &self.event_proxy {
+                let _ = proxy.send_event(AppEvent::SyncPendingScenes);
+            }
+        }
+
+        self.sync_clock_overlays();
+        self.sync_playback_timer(tray);
+    }
+
+    fn sync_clock_overlays(&mut self) {
+        #[cfg(target_os = "windows")]
+        {
+            let clock = self.config.settings.clock.clone().clamped();
+            if !clock.enabled || self.system_suspended || self.host.is_none() {
+                self.clock_overlays.clear();
+                return;
+            }
+            let Some(host) = self.host else {
+                return;
+            };
+            let accent = self.config.settings.accent;
+            let active_mon_ids: HashSet<String> = self
+                .monitors
+                .iter()
+                .filter(|m| !matches!(self.players.get(&m.id), Some(ActivePlayer::Shader(_))))
+                .map(|m| m.id.clone())
+                .collect();
+            self.clock_overlays
+                .retain(|id, _| active_mon_ids.contains(id));
+
+            for mon in &self.monitors {
+                if !active_mon_ids.contains(&mon.id) {
+                    continue;
+                }
+                let bounds = (mon.left, mon.top, mon.width, mon.height);
+                let recreate = self
+                    .clock_overlays
+                    .get(&mon.id)
+                    .is_some_and(|ov| ov.monitor_bounds() != bounds);
+                if recreate {
+                    self.clock_overlays.remove(&mon.id);
+                }
+                if let Some(ov) = self.clock_overlays.get_mut(&mon.id) {
+                    ov.set_state(accent, &clock);
+                    ov.raise_to_top();
+                } else if let Ok(mut ov) =
+                    crate::platform::ClockOverlayPlayer::new(host, mon, accent, &clock)
+                {
+                    ov.raise_to_top();
+                    let _ = ov.tick_frame();
+                    self.clock_overlays.insert(mon.id.clone(), ov);
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    fn flush_pending_scenes(
+        &mut self,
+        target: &tao::event_loop::EventLoopWindowTarget<AppEvent>,
+        tray: &TrayHost,
+    ) {
+        if self.pending_scenes.is_empty() {
+            return;
+        }
+        let queued = std::mem::take(&mut self.pending_scenes);
+        let Some(host) = self.host else {
+            self.last_error = Some(
+                "Desktop background layer is unavailable right now. Re-apply once the desktop finishes loading."
+                    .to_string(),
+            );
+            return;
+        };
+        let paused = self.effective_pause_reason() != PauseReason::None;
+        let mon_lookup: HashMap<String, MonitorInfo> = self
+            .monitors
+            .iter()
+            .map(|m| (m.id.clone(), m.clone()))
+            .collect();
+        for (mon_id, path) in queued {
+            let Some(mon) = mon_lookup.get(&mon_id) else {
+                continue;
+            };
+            self.players.remove(&mon_id);
+            match crate::platform::SceneWallpaperPlayer::new(
+                target,
+                host,
+                mon,
+                &path,
+                crate::platform::SceneOptions {
+                    fit_mode: self.config.settings.fit_mode,
+                    muted: self.config.settings.muted,
+                    volume: self.config.settings.volume,
+                    interactive: self.config.settings.scene_interactive,
+                    audio_reactive: self.config.settings.shader_audio_reactive,
+                },
+            ) {
+                Ok(mut scene) => {
+                    log_line(&format!(
+                        "scene started on {} ({}x{}, raised={}): {}",
+                        mon.id,
+                        mon.width,
+                        mon.height,
+                        host.is_raised_desktop,
+                        path.display()
+                    ));
+                    scene.set_paused(paused);
+                    self.logged_first_frame.remove(&mon_id);
+                    self.players
+                        .insert(mon_id, ActivePlayer::Scene(Box::new(scene)));
+                }
+                Err(e) => {
+                    log_line(&format!("Scene init failed on {}: {e:#}", mon_id));
+                    self.last_error = Some(format!("Could not start interactive scene: {e}"));
+                }
+            }
+        }
+        self.sync_clock_overlays();
         self.sync_playback_timer(tray);
     }
 
@@ -818,6 +1120,7 @@ impl EngineState {
         }
 
         let mut any_running = false;
+        let mut any_audio_target_running = false;
         for (mon_id, player) in self.players.iter_mut() {
             let mut p = want_paused.get(mon_id).copied().unwrap_or(global_pause);
             // Keep a shared MediaEngine ticking if at least one sibling monitor is unpaused.
@@ -830,18 +1133,65 @@ impl EngineState {
             player.set_paused(p);
             if !p && !player.is_errored() {
                 any_running = true;
+                #[cfg(target_os = "windows")]
+                if matches!(player, ActivePlayer::Shader(_) | ActivePlayer::Scene(_)) {
+                    any_audio_target_running = true;
+                }
             }
         }
 
-        let sched = compute_timer_schedule(
+        #[cfg(target_os = "windows")]
+        crate::platform::set_audio_reactive_active(
+            self.config.settings.shader_audio_reactive && any_audio_target_running,
+        );
+        #[cfg(not(target_os = "windows"))]
+        let _ = any_audio_target_running;
+
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+        let mut sched = compute_timer_schedule(
             !any_running,
             self.playable_live_count(),
             self.config.settings.pause_on_fullscreen,
             self.config.settings.pause_on_battery,
             self.config.settings.eco_mode,
         );
+        #[cfg(target_os = "windows")]
+        {
+            for (mon_id, ov) in self.clock_overlays.iter_mut() {
+                let mon_fs = per_mon_fs
+                    && (self.fullscreen_paused || self.paused_fullscreen_monitors.contains(mon_id));
+                ov.set_paused(global_pause || mon_fs);
+            }
+            if !self.clock_overlays.is_empty() && !global_pause {
+                let ck = &self.config.settings.clock;
+                let clock_ms = if ck.style == crate::config::ClockStyle::Analog && ck.smooth_sweep {
+                    33
+                } else if ck.colon_mode == crate::config::ColonMode::Pulse && ck.blink_colon {
+                    83
+                } else {
+                    250
+                };
+                if !sched.frame_active || clock_ms < sched.frame_interval_ms {
+                    sched.frame_active = true;
+                    sched.frame_interval_ms = clock_ms;
+                }
+            }
+        }
         tray.set_frame_timer(sched.frame_active, sched.frame_interval_ms);
-        tray.set_watcher_timer(sched.watcher_active);
+        tray.set_watcher_timer(
+            sched.watcher_active
+                || ({
+                    #[cfg(target_os = "windows")]
+                    {
+                        !self.clock_overlays.is_empty()
+                    }
+                    #[cfg(not(target_os = "windows"))]
+                    {
+                        false
+                    }
+                } && (self.config.settings.pause_on_fullscreen
+                    || self.config.settings.pause_on_battery)),
+        );
         tray.set_playlist_timer(
             self.config.playlist.enabled || self.config.playlist.day_night_enabled,
         );
@@ -866,6 +1216,8 @@ impl EngineState {
 
         // Release all old GPU/COM/HWND objects before attempting recreation.
         self.players.clear();
+        #[cfg(target_os = "windows")]
+        self.clock_overlays.clear();
         self.logged_first_frame.clear();
 
         if self.recovery_tracker.record_attempt(now) {
@@ -919,15 +1271,47 @@ impl EngineState {
             }
         }
         let mut clock_changed = false;
-        if let Some(ck) = patch.clock {
+        let mut clock_toggled = false;
+        let mut clock_cadence_changed = false;
+        if let Some(ck) = patch.clock.clone() {
             let clean_ck = ck.clamped();
+            let prev = &self.config.settings.clock;
+            clock_toggled = clean_ck.enabled != prev.enabled;
+            clock_cadence_changed = clean_ck.style != prev.style
+                || clean_ck.colon_mode != prev.colon_mode
+                || clean_ck.blink_colon != prev.blink_colon
+                || clean_ck.smooth_sweep != prev.smooth_sweep;
             let sp = self.config.settings.shader_params;
             let accent = self.config.settings.accent;
             for p in self.players.values_mut() {
                 p.set_shader_params(sp, accent, &clean_ck);
             }
+            #[cfg(target_os = "windows")]
+            if !clock_toggled && clean_ck.enabled {
+                for ov in self.clock_overlays.values_mut() {
+                    ov.set_state(accent, &clean_ck);
+                }
+            }
             self.config.settings.clock = clean_ck;
             clock_changed = true;
+        }
+        if let Some(si) = patch.scene_interactive {
+            self.config.settings.scene_interactive = si;
+            for p in self.players.values_mut() {
+                p.set_scene_interactive(si);
+            }
+        }
+        if let Some(hp) = patch.enable_html_pages {
+            self.config.settings.enable_html_pages = hp;
+            if !hp {
+                reapply_monitors = true;
+            }
+        }
+        if let Some(ar) = patch.shader_audio_reactive {
+            self.config.settings.shader_audio_reactive = ar;
+            for p in self.players.values_mut() {
+                p.set_audio_reactive(ar);
+            }
         }
         if let Some(show_cosmic) = patch.show_cosmic {
             self.config.settings.show_cosmic = show_cosmic;
@@ -945,7 +1329,7 @@ impl EngineState {
                 0.4
             };
         }
-        for p in self.players.values() {
+        for p in self.players.values_mut() {
             p.set_audio(self.config.settings.muted, self.config.settings.volume);
         }
 
@@ -991,7 +1375,10 @@ impl EngineState {
             }
         }
 
-        if volume_only {
+        if volume_only || (is_clock_only_patch(&patch) && !clock_toggled) {
+            if clock_cadence_changed {
+                self.sync_playback_timer(tray);
+            }
             self.volume_debounce.mark_dirty();
             #[cfg(target_os = "windows")]
             {
@@ -1006,6 +1393,19 @@ impl EngineState {
                     self.persist_config();
                 }
             }
+            if clock_changed && self.effective_pause_reason() != PauseReason::None {
+                #[cfg(target_os = "windows")]
+                {
+                    for p in self.players.values_mut() {
+                        if matches!(p, ActivePlayer::Shader(_)) {
+                            let _ = p.tick_frame();
+                        }
+                    }
+                    for ov in self.clock_overlays.values_mut() {
+                        let _ = ov.tick_frame();
+                    }
+                }
+            }
             return;
         }
 
@@ -1015,13 +1415,21 @@ impl EngineState {
         if reapply_monitors || (reapply_static_fit && self.players.is_empty()) {
             self.apply_all_configured(tray);
         } else {
+            if clock_toggled || patch.accent.is_some() {
+                self.sync_clock_overlays();
+            }
             self.sync_playback_timer(tray);
         }
-        if clock_changed {
+        if clock_changed && self.effective_pause_reason() != PauseReason::None {
             #[cfg(target_os = "windows")]
-            for p in self.players.values_mut() {
-                if matches!(p, ActivePlayer::Shader(_)) {
-                    let _ = p.tick_frame();
+            {
+                for p in self.players.values_mut() {
+                    if matches!(p, ActivePlayer::Shader(_)) {
+                        let _ = p.tick_frame();
+                    }
+                }
+                for ov in self.clock_overlays.values_mut() {
+                    let _ = ov.tick_frame();
                 }
             }
         }
@@ -1044,6 +1452,82 @@ impl EngineState {
                 .and_then(|s| s.to_str())
                 .unwrap_or("file")
                 .to_string();
+            if path.is_dir() || crate::scene_server::is_pkg_path(&path) {
+                match crate::scene_server::detect_sideload_source(&path) {
+                    Ok(crate::scene_server::SideloadSource::WebScene { root, name, .. }) => {
+                        if !self.config.settings.enable_html_pages {
+                            skipped.push((
+                                display_name,
+                                "HTML/WebGL folder detected. Turn on Settings → HTML Pages (optional WebView2) to add it, or drop a native scene.pkg instead.".to_string(),
+                            ));
+                        } else {
+                            let item = self.config.add_scene_wallpaper(root, name, None);
+                            if first_added_id.is_none() {
+                                first_added_id = Some(item.id.clone());
+                            }
+                            to_thumb.push((item.id, item.path, item.kind));
+                        }
+                    }
+                    Ok(crate::scene_server::SideloadSource::WorkshopVideo {
+                        video_path, ..
+                    }) => {
+                        if let Some(item) = self.config.add_wallpaper(video_path, None) {
+                            if first_added_id.is_none() {
+                                first_added_id = Some(item.id.clone());
+                            }
+                            to_thumb.push((item.id, item.path, item.kind));
+                        }
+                    }
+                    Ok(crate::scene_server::SideloadSource::WallpaperEnginePkg(info)) => {
+                        if info.embedded_video.is_some() {
+                            let out_dir = AppConfig::data_dir().join("sideloaded_videos");
+                            match crate::scene_server::extract_pkg_video_to(&path, &out_dir) {
+                                Ok(video_path) => {
+                                    if let Some(item) = self.config.add_wallpaper(video_path, None)
+                                    {
+                                        if first_added_id.is_none() {
+                                            first_added_id = Some(item.id.clone());
+                                        }
+                                        to_thumb.push((item.id, item.path, item.kind));
+                                    }
+                                }
+                                Err(e) => {
+                                    let notice = format!(
+                                        "{} (Extraction failed: {e})",
+                                        crate::scene_server::format_pkg_notice(&info)
+                                    );
+                                    log_line(&format!(
+                                        "Failed extracting .pkg {}: {e:#}",
+                                        path.display()
+                                    ));
+                                    skipped.push((display_name, notice));
+                                }
+                            }
+                        } else if info.has_scene_json {
+                            let pkg_file = if path.is_dir() {
+                                path.join("scene.pkg")
+                            } else {
+                                path.clone()
+                            };
+                            let item = self.config.add_package_wallpaper(pkg_file, info.title, None);
+                            if first_added_id.is_none() {
+                                first_added_id = Some(item.id.clone());
+                            }
+                            to_thumb.push((item.id, item.path, item.kind));
+                        } else {
+                            let notice = crate::scene_server::format_pkg_notice(&info);
+                            log_line(&format!("Inspected .pkg {}: {}", path.display(), notice));
+                            skipped.push((display_name, notice));
+                        }
+                    }
+                    Err(e) => {
+                        let reason = format!("{e}");
+                        log_line(&format!("Skipped scene import {}: {}", path.display(), reason));
+                        skipped.push((display_name, reason));
+                    }
+                }
+                continue;
+            }
             if let Err(reason) = AppConfig::validate_import_path(&path) {
                 log_line(&format!("Skipped import {}: {}", path.display(), reason));
                 skipped.push((display_name, reason));
@@ -1132,6 +1616,71 @@ impl EngineState {
         false
     }
 
+    fn resource_stats(&self) -> crate::ui::UiResourceStats {
+        let ram_mb = crate::platform::current_process_ram_mb();
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+        let mut vram_mb = 0.0f32;
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+        let mut browser_procs = 0u32;
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+        let mut pkg_has_audio = false;
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+        let mut pkg_tracks = 0usize;
+        let mut engine_label = "Static · 0% GPU".to_string();
+
+        #[cfg(target_os = "windows")]
+        {
+            for p in self.players.values() {
+                match p {
+                    ActivePlayer::Video(_) => {
+                        if engine_label == "Static · 0% GPU" {
+                            engine_label = "D3D11 Video".to_string();
+                        }
+                    }
+                    ActivePlayer::Shader(_) => {
+                        if engine_label == "Static · 0% GPU" {
+                            engine_label = "D3D11 Shader".to_string();
+                        }
+                    }
+                    ActivePlayer::Package(pk) => {
+                        vram_mb += pk.vram_mb();
+                        if pk.has_audio() {
+                            pkg_has_audio = true;
+                            pkg_tracks = pkg_tracks.max(pk.track_count());
+                        }
+                        engine_label = "Native .pkg".to_string();
+                    }
+                    ActivePlayer::Scene(_) => {
+                        browser_procs += 1;
+                        engine_label = "HTML (WebView2)".to_string();
+                    }
+                }
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        if !self.players.is_empty() {
+            engine_label = "Native Live".to_string();
+        }
+
+        let resolution_label = self
+            .monitors
+            .iter()
+            .find(|m| m.is_primary)
+            .or_else(|| self.monitors.first())
+            .map(|m| format!("{}×{}", m.width, m.height))
+            .unwrap_or_default();
+
+        crate::ui::UiResourceStats {
+            ram_mb,
+            vram_mb,
+            resolution_label,
+            engine_label,
+            browser_procs,
+            pkg_has_audio,
+            pkg_tracks,
+        }
+    }
+
     fn ui_payload(&self) -> UiStatePayload {
         UiStatePayload::build(
             &self.config,
@@ -1151,6 +1700,7 @@ impl EngineState {
                 cached_tiers: crate::vault::cached_cosmic_tiers(),
                 state: self.cosmic_state.clone(),
             },
+            self.resource_stats(),
         )
     }
 }
@@ -1203,17 +1753,28 @@ fn spawn_file_picker_worker(proxy: EventLoopProxy<AppEvent>) {
     std::thread::spawn(move || {
         init_worker_thread();
         let files = rfd::FileDialog::new()
-            .set_title("Choose Wallpapers or Live Videos")
+            .set_title("Choose Wallpapers, Videos, or .pkg")
             .add_filter(
-                "Wallpapers & Videos",
+                "Wallpapers, Videos & Packages",
                 &[
                     "mp4", "webm", "mkv", "mov", "wmv", "avi", "m4v", "png", "jpg", "jpeg", "webp",
-                    "bmp",
+                    "bmp", "hlsl", "pkg",
                 ],
             )
             .pick_files();
         shutdown_worker_thread();
         let _ = proxy.send_event(AppEvent::FilesPicked(files));
+    });
+}
+
+fn spawn_scene_folder_picker_worker(proxy: EventLoopProxy<AppEvent>) {
+    std::thread::spawn(move || {
+        init_worker_thread();
+        let folder = rfd::FileDialog::new()
+            .set_title("Choose Interactive Scene or Workshop Folder")
+            .pick_folder();
+        shutdown_worker_thread();
+        let _ = proxy.send_event(AppEvent::SceneFolderPicked(folder));
     });
 }
 
@@ -1238,6 +1799,10 @@ fn main() {
     let proxy = event_loop.create_proxy();
 
     let state = Rc::new(RefCell::new(EngineState::new()));
+    #[cfg(target_os = "windows")]
+    {
+        state.borrow_mut().event_proxy = Some(proxy.clone());
+    }
 
     let tray_proxy = proxy.clone();
     let tray_state = state.clone();
@@ -1467,9 +2032,22 @@ fn main() {
 
         match event {
             Event::WindowEvent {
+                window_id,
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
+                #[cfg(target_os = "windows")]
+                if state
+                    .borrow()
+                    .players
+                    .values()
+                    .any(|p| p.is_scene_window(window_id))
+                {
+                    return;
+                }
+                if ui_window.as_ref().is_some_and(|u| u.window.id() != window_id) {
+                    return;
+                }
                 // Hide immediately for 0ms perceived close latency before tearing down WebView2.
                 if let Some(ui) = &ui_window {
                     ui.hide();
@@ -1485,11 +2063,14 @@ fn main() {
                 }
             }
             Event::WindowEvent {
+                window_id,
                 event: WindowEvent::Focused(false),
                 ..
             } => {
                 if let Some(ui) = &ui_window {
-                    ui.set_drag_overlay(false);
+                    if ui.window.id() == window_id {
+                        ui.set_drag_overlay(false);
+                    }
                 }
             }
             Event::UserEvent(ev) => match ev {
@@ -1642,6 +2223,22 @@ fn main() {
                                     }
                                     TickOutcome::Idle | TickOutcome::Skipped => {}
                                 }
+                            }
+                            #[cfg(target_os = "windows")]
+                            for ov in st.clock_overlays.values_mut() {
+                                if let TickOutcome::DeviceLost(hr) = ov.tick_frame() {
+                                    device_lost_hr = Some(hr);
+                                    break;
+                                }
+                            }
+                        }
+
+                        if ui_window.is_some()
+                            && st.last_stats_push.elapsed() >= Duration::from_secs(2)
+                        {
+                            st.last_stats_push = Instant::now();
+                            if let Some(ui) = &ui_window {
+                                ui.push_stats(&st.resource_stats());
                             }
                         }
 
@@ -1802,16 +2399,17 @@ fn main() {
                     for p in st.players.values_mut() {
                         p.set_shader_params(clean, accent, &ck);
                     }
-                    st.persist_config();
-                    // If a shader is paused, tick once so slider tweaks reflect instantly.
+                    st.volume_debounce.mark_dirty();
                     #[cfg(target_os = "windows")]
-                    for p in st.players.values_mut() {
-                        if matches!(p, ActivePlayer::Shader(_)) {
-                            let _ = p.tick_frame();
+                    tray.set_volume_save_timer(true);
+                    // Only force an immediate redraw when paused so active FrameTick stays smooth.
+                    if st.effective_pause_reason() != PauseReason::None {
+                        #[cfg(target_os = "windows")]
+                        for p in st.players.values_mut() {
+                            if matches!(p, ActivePlayer::Shader(_)) {
+                                let _ = p.tick_frame();
+                            }
                         }
-                    }
-                    if let Some(ui) = &ui_window {
-                        ui.push_state(&st.ui_payload());
                     }
                 }
                 AppEvent::VolumeSaveTick => {
@@ -1926,6 +2524,45 @@ fn main() {
                         spawn_file_picker_worker(proxy.clone());
                     }
                 }
+                AppEvent::PickSceneFolder => {
+                    let mut st = state.borrow_mut();
+                    if !st.file_dialog_open {
+                        st.file_dialog_open = true;
+                        spawn_scene_folder_picker_worker(proxy.clone());
+                    }
+                }
+                AppEvent::SceneFolderPicked(folder) => {
+                    let to_thumb = {
+                        let mut st = state.borrow_mut();
+                        st.file_dialog_open = false;
+                        if let Some(dir) = folder {
+                            let res = st.add_files(vec![dir], &tray);
+                            if let Some(ui) = &ui_window {
+                                ui.push_state(&st.ui_payload());
+                            }
+                            res
+                        } else {
+                            Vec::new()
+                        }
+                    };
+                    spawn_thumb_worker(to_thumb, proxy.clone());
+                }
+                AppEvent::SyncPendingScenes => {
+                    #[cfg(target_os = "windows")]
+                    {
+                        let mut st = state.borrow_mut();
+                        st.flush_pending_scenes(target, &tray);
+                        if let Some(ui) = &ui_window {
+                            ui.push_state(&st.ui_payload());
+                        }
+                    }
+                }
+                AppEvent::SceneControl { action, value } => {
+                    let mut st = state.borrow_mut();
+                    for p in st.players.values_mut() {
+                        p.run_scene_control(&action, value);
+                    }
+                }
                 AppEvent::FilesPicked(files) => {
                     let to_thumb = {
                         let mut st = state.borrow_mut();
@@ -1957,7 +2594,13 @@ fn main() {
                     let mut st = state.borrow_mut();
                     let caps = platform_capabilities();
                     let is_live_kind = st.config.find_wallpaper(&id).is_some_and(|w| {
-                        matches!(w.kind, WallpaperKind::Video | WallpaperKind::Shader)
+                        matches!(
+                            w.kind,
+                            WallpaperKind::Video
+                                | WallpaperKind::Shader
+                                | WallpaperKind::Package
+                                | WallpaperKind::Scene
+                        )
                     });
                     if is_live_kind && !caps.supports_live {
                         st.last_error = Some(format!(
@@ -2020,6 +2663,7 @@ fn main() {
                     st.players.clear();
                     st.config.active_wallpaper_id = None;
                     st.config.per_monitor.clear();
+                    st.sync_clock_overlays();
                     st.sync_playback_timer(&tray);
                     st.persist_config();
                     if ui_window.is_none() {
@@ -2032,13 +2676,16 @@ fn main() {
                 AppEvent::UpdateSettings(patch) => {
                     let mut st = state.borrow_mut();
                     let vol_only = is_volume_only_patch(&patch);
+                    let clock_quiet = is_clock_only_patch(&patch)
+                        && patch.clock.as_ref().map(|c| c.enabled)
+                            == Some(st.config.settings.clock.enabled);
                     let theme_changed = patch.theme.is_some();
                     let hk_changed = patch.global_hotkeys;
                     st.apply_settings_patch(patch, &tray);
                     if let Some(hk) = hk_changed {
                         tray.set_global_hotkeys(hk);
                     }
-                    if !vol_only {
+                    if !vol_only && !clock_quiet {
                         if let Some(ui) = &ui_window {
                             if theme_changed {
                                 ui.set_theme(st.config.settings.theme == ThemeMode::Dark);
@@ -2401,16 +3048,24 @@ fn main() {
                     }
                 }
                 AppEvent::Quit => {
+                    #[cfg(target_os = "windows")]
+                    crate::platform::set_audio_reactive_active(false);
                     state.borrow_mut().flush_pending_volume(&tray);
                     crate::config::flush_async_saves();
                     ui_window = None;
+                    #[cfg(target_os = "windows")]
+                    state.borrow_mut().clock_overlays.clear();
                     state.borrow_mut().players.clear();
                     *control_flow = ControlFlow::Exit;
                 }
             },
             Event::LoopDestroyed => {
+                #[cfg(target_os = "windows")]
+                crate::platform::set_audio_reactive_active(false);
                 state.borrow_mut().flush_pending_volume(&tray);
                 crate::config::flush_async_saves();
+                #[cfg(target_os = "windows")]
+                state.borrow_mut().clock_overlays.clear();
                 state.borrow_mut().players.clear();
             }
             _ => {}

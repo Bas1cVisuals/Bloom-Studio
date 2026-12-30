@@ -146,7 +146,7 @@ pub fn accent_rgb(accent: AccentMode) -> [f32; 3] {
     }
 }
 
-fn local_clock_vec4() -> [f32; 4] {
+pub(crate) fn local_clock_vec4() -> [f32; 4] {
     let st = unsafe { GetLocalTime() };
     [
         st.wHour as f32,
@@ -250,15 +250,15 @@ pub fn enumerate_system_fonts() -> Vec<String> {
         .clone()
 }
 
-struct FontAtlas {
-    key: (String, u16),
-    srv: ID3D11ShaderResourceView,
-    sampler: ID3D11SamplerState,
+pub(crate) struct FontAtlas {
+    pub(crate) key: (String, u16),
+    pub(crate) srv: ID3D11ShaderResourceView,
+    pub(crate) sampler: ID3D11SamplerState,
     // Normalized advance widths for glyphs 0..9 and ':' plus [2].w = cap_height / FONT_CELL_H
-    adv: [[f32; 4]; 3],
+    pub(crate) adv: [[f32; 4]; 3],
 }
 
-fn build_font_atlas(device: &ID3D11Device, family: &str, weight: u16) -> Result<FontAtlas> {
+pub(crate) fn build_font_atlas(device: &ID3D11Device, family: &str, weight: u16) -> Result<FontAtlas> {
     let clean_family = crate::config::sanitize_font_family(family);
     let clean_weight = ((weight.clamp(100, 900) + 50) / 100) * 100;
     let w = FONT_ATLAS_W as usize;
@@ -505,7 +505,7 @@ fn colon_mode_index(mode: ColonMode, legacy_blink: bool) -> f32 {
 
 #[repr(C, align(16))]
 #[derive(Clone, Copy)]
-struct ShaderConstants {
+pub(crate) struct ShaderConstants {
     res: [f32; 2],
     time: f32,
     intensity: f32,
@@ -527,10 +527,15 @@ struct ShaderConstants {
     clock_fx: [f32; 4],
     // Per-glyph proportional widths for custom system font clock ("0123456789:") + [2].w = cap_ratio
     font_adv: [[f32; 4]; 3],
+    // x=cursor_nx, y=cursor_ny, z=smooth_nx, w=smooth_ny (-1 when outside monitor / thumbnails)
+    mouse: [f32; 4],
+    // x=bass, y=mid, z=treble, w=rms (0..1 from optional WASAPI loopback capture)
+    audio: [f32; 4],
 }
 
 impl ShaderConstants {
-    fn from_state(
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_state(
         res: [f32; 2],
         time: f32,
         params: ShaderParams,
@@ -538,6 +543,8 @@ impl ShaderConstants {
         clock_time: [f32; 4],
         clock: &ClockConfig,
         font_adv: [[f32; 4]; 3],
+        mouse: [f32; 4],
+        audio: [f32; 4],
     ) -> Self {
         let p = params.clamped();
         let c = clock.clone().clamped();
@@ -571,17 +578,19 @@ impl ShaderConstants {
                 0.0,
             ],
             font_adv,
+            mouse,
+            audio,
         }
     }
 }
 
-const DEFAULT_FONT_ADV: [[f32; 4]; 3] = [
+pub(crate) const DEFAULT_FONT_ADV: [[f32; 4]; 3] = [
     [0.62, 0.36, 0.58, 0.58],
     [0.60, 0.58, 0.58, 0.56],
     [0.60, 0.58, 0.18, 0.68],
 ];
 
-const VS_SRC: &str = r#"
+pub(crate) const VS_SRC: &str = r#"
 struct VSOut {
     float4 pos : SV_Position;
     float2 uv  : TEXCOORD0;
@@ -597,7 +606,7 @@ VSOut vs_main(uint id : SV_VertexID) {
 }
 "#;
 
-const HLSL_COMMON: &str = r#"
+pub(crate) const HLSL_COMMON: &str = r#"
 cbuffer Params : register(b0) {
     float2 u_res;
     float  u_time;
@@ -613,6 +622,8 @@ cbuffer Params : register(b0) {
     float4 u_clock_tune;  // (thickness, spacing, slant, ghost)
     float4 u_clock_fx;    // (backing_plate, smooth_sweep, 0, 0)
     float4 u_font_adv[3]; // glyph proportional advances 0..9, ':', [2].w = cap_ratio
+    float4 u_mouse;       // (cursor_nx, cursor_ny, smooth_nx, smooth_ny), -1 when inactive
+    float4 u_audio;       // (bass, mid, treble, rms) in 0..1
 };
 Texture2D<float> u_font_tex : register(t0);
 SamplerState u_font_samp : register(s0);
@@ -660,6 +671,9 @@ float3 hue_rotate(float3 col, float turns) {
 
 float3 finish_color(float3 col, float2 frag_xy) {
     col = max(col, 0.0);
+    // Subtle WASAPI audio-reactive bloom (0.0 when disabled — zero visual shift).
+    float beat = u_audio.x * 0.22 + u_audio.w * 0.10;
+    col *= (1.0 + beat);
     col = lerp(col, col * (0.45 + 1.15 * u_accent), u_sync_accent * 0.65);
     if (u_hue > 0.001) {
         col = max(hue_rotate(col, u_hue), 0.0);
@@ -1231,7 +1245,7 @@ float4 ps_main(VSOut inp) : SV_Target {
 }
 "#;
 
-const HLSL_CLOCK_POST: &str = r#"
+pub(crate) const HLSL_CLOCK_POST: &str = r#"
 // Exact Euclidean chamfered 7-segment bar SDF (Quartz style).
 float sd_seg_h(float2 p, float l, float w) {
     p = abs(p);
@@ -1700,7 +1714,7 @@ fn pixel_shader_source(id: &str) -> Result<String> {
     Ok(format!("{HLSL_COMMON}\n{wrapped_body}\n{HLSL_CLOCK_POST}"))
 }
 
-fn compile_hlsl(source: &str, entry: &str, target: &str) -> Result<ID3DBlob> {
+pub(crate) fn compile_hlsl(source: &str, entry: &str, target: &str) -> Result<ID3DBlob> {
     let entry_c = std::ffi::CString::new(entry)?;
     let target_c = std::ffi::CString::new(target)?;
     let mut code: Option<ID3DBlob> = None;
@@ -1733,11 +1747,43 @@ fn compile_hlsl(source: &str, entry: &str, target: &str) -> Result<ID3DBlob> {
     code.context("D3DCompile returned empty bytecode")
 }
 
+fn custom_hlsl_pixel_source(path: &Path) -> Result<String> {
+    const MAX_HLSL_BYTES: u64 = 256 * 1024;
+    let meta = std::fs::metadata(path)
+        .with_context(|| format!("read custom shader metadata {}", path.display()))?;
+    if meta.len() > MAX_HLSL_BYTES {
+        anyhow::bail!("Custom .hlsl shader exceeds 256 KB safety limit.");
+    }
+    let raw = std::fs::read_to_string(path)
+        .with_context(|| format!("read custom shader {}", path.display()))?;
+    let src = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    if src.contains("cbuffer") && src.contains("ps_main") {
+        return Ok(src.to_string());
+    }
+    if src.contains("ps_main") {
+        let wrapped = src.replace(
+            "float4 ps_main(VSOut inp) : SV_Target",
+            "float4 bloom_bg_main(VSOut inp)",
+        );
+        return Ok(format!("{HLSL_COMMON}\n{wrapped}\n{HLSL_CLOCK_POST}"));
+    }
+    if src.contains("renderShader") {
+        return Ok(format!(
+            "{HLSL_COMMON}\n{src}\nfloat4 bloom_bg_main(VSOut inp) {{ return float4(finish_color(renderShader(inp.uv).rgb, inp.pos.xy), 1.0); }}\n{HLSL_CLOCK_POST}"
+        ));
+    }
+    anyhow::bail!("Custom .hlsl shader must define renderShader(float2 uv) or ps_main(VSOut inp).")
+}
+
 fn compile_shader_pair(
     device: &ID3D11Device,
     shader_id: &str,
+    custom_path: Option<&Path>,
 ) -> Result<(ID3D11VertexShader, ID3D11PixelShader)> {
-    let ps_src = pixel_shader_source(shader_id)?;
+    let ps_src = match custom_path {
+        Some(p) => custom_hlsl_pixel_source(p)?,
+        None => pixel_shader_source(shader_id)?,
+    };
     let vs_blob = compile_hlsl(VS_SRC, "vs_main", "vs_5_0")
         .or_else(|_| compile_hlsl(VS_SRC, "vs_main", "vs_4_0"))?;
     let ps_blob = compile_hlsl(&ps_src, "ps_main", "ps_5_0")
@@ -1762,7 +1808,10 @@ fn compile_shader_pair(
     }
 }
 
-fn create_constant_buffer(device: &ID3D11Device, initial: &ShaderConstants) -> Result<ID3D11Buffer> {
+pub(crate) fn create_constant_buffer(
+    device: &ID3D11Device,
+    initial: &ShaderConstants,
+) -> Result<ID3D11Buffer> {
     let desc = D3D11_BUFFER_DESC {
         ByteWidth: std::mem::size_of::<ShaderConstants>() as u32,
         Usage: D3D11_USAGE_DEFAULT,
@@ -1805,6 +1854,15 @@ pub struct ShaderWallpaperPlayer {
     time_offset: f64,
     last_tick: Instant,
     force_one_frame: bool,
+    mouse_smooth: [f32; 2],
+    audio_reactive: bool,
+}
+
+pub struct ShaderOptions<'a> {
+    pub params: ShaderParams,
+    pub accent: AccentMode,
+    pub clock: &'a ClockConfig,
+    pub audio_reactive: bool,
 }
 
 impl ShaderWallpaperPlayer {
@@ -1813,10 +1871,14 @@ impl ShaderWallpaperPlayer {
         monitor: &MonitorInfo,
         shader_path: &Path,
         shader_id: &str,
-        params: ShaderParams,
-        accent: AccentMode,
-        clock: &ClockConfig,
+        opts: ShaderOptions<'_>,
     ) -> Result<Self> {
+        let ShaderOptions {
+            params,
+            accent,
+            clock,
+            audio_reactive,
+        } = opts;
         let hwnd = OwnedHwnd(create_host_window(monitor)?);
         attach_to_desktop(hwnd.raw(), host, monitor)?;
 
@@ -1824,7 +1886,12 @@ impl ShaderWallpaperPlayer {
         let target_height = monitor.height.max(1) as u32;
         let d3d_device = create_d3d11_device()?;
         let context = unsafe { d3d_device.GetImmediateContext()? };
-        let (vs, ps) = compile_shader_pair(&d3d_device, shader_id)?;
+        let custom_path = if shader_id.is_empty() {
+            Some(shader_path)
+        } else {
+            None
+        };
+        let (vs, ps) = compile_shader_pair(&d3d_device, shader_id, custom_path)?;
 
         let clean_params = params.clamped();
         let clean_clock = clock.clone().clamped();
@@ -1843,6 +1910,8 @@ impl ShaderWallpaperPlayer {
             local_clock_vec4(),
             &clean_clock,
             adv,
+            [-1.0; 4],
+            [0.0; 4],
         );
         let cb = create_constant_buffer(&d3d_device, &init_cb)?;
         let (swap_chain, waitable_handle, dcomp, render_mode) =
@@ -1873,7 +1942,13 @@ impl ShaderWallpaperPlayer {
             time_offset: epoch_t * clean_params.speed as f64,
             last_tick: Instant::now(),
             force_one_frame: true,
+            mouse_smooth: [0.5, 0.5],
+            audio_reactive,
         })
+    }
+
+    pub fn set_audio_reactive(&mut self, enabled: bool) {
+        self.audio_reactive = enabled;
     }
 
     pub fn render_mode(&self) -> &'static str {
@@ -1981,6 +2056,32 @@ impl ShaderWallpaperPlayer {
                 .as_ref()
                 .map(|a| a.adv)
                 .unwrap_or(DEFAULT_FONT_ADV);
+            let mut mouse = [-1.0f32; 4];
+            let mut pt = windows::Win32::Foundation::POINT::default();
+            if !self.paused
+                && windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt).is_ok()
+            {
+                let (left, top, width, height) = self.monitor_bounds;
+                if width > 0
+                    && height > 0
+                    && pt.x >= left
+                    && pt.x < left + width
+                    && pt.y >= top
+                    && pt.y < top + height
+                {
+                    let nx = ((pt.x - left) as f32 / width as f32).clamp(0.0, 1.0);
+                    let ny = ((pt.y - top) as f32 / height as f32).clamp(0.0, 1.0);
+                    let k = (1.0 - (-dt as f32 * 9.0).exp()).clamp(0.05, 1.0);
+                    self.mouse_smooth[0] += (nx - self.mouse_smooth[0]) * k;
+                    self.mouse_smooth[1] += (ny - self.mouse_smooth[1]) * k;
+                    mouse = [nx, ny, self.mouse_smooth[0], self.mouse_smooth[1]];
+                }
+            }
+            let audio = if self.audio_reactive && !self.paused {
+                crate::platform::windows_backend::audio::sample_audio_bands()
+            } else {
+                [0.0; 4]
+            };
             let constants = ShaderConstants::from_state(
                 [self.target_width as f32, self.target_height as f32],
                 self.time_offset as f32,
@@ -1989,6 +2090,8 @@ impl ShaderWallpaperPlayer {
                 local_clock_vec4(),
                 &self.clock,
                 adv,
+                mouse,
+                audio,
             );
             self.context
                 .UpdateSubresource(&self.cb, 0, None, &constants as *const _ as *const _, 0, 0);
@@ -2061,17 +2164,26 @@ pub fn ensure_shader_thumbnail(shader_id: &str) -> Option<PathBuf> {
         return Some(out_path);
     }
 
-    render_shader_preview_to_jpeg(shader_id, meta.preview_time, &out_path).ok()?;
+    render_shader_preview_to_jpeg(shader_id, None, meta.preview_time, &out_path).ok()?;
     Some(out_path)
 }
 
-fn render_shader_preview_to_jpeg(shader_id: &str, preview_time: f32, out_path: &Path) -> Result<()> {
+pub fn render_custom_shader_thumbnail(source_path: &Path, out_path: &Path) -> Result<()> {
+    render_shader_preview_to_jpeg("", Some(source_path), 4.2, out_path)
+}
+
+fn render_shader_preview_to_jpeg(
+    shader_id: &str,
+    custom_path: Option<&Path>,
+    preview_time: f32,
+    out_path: &Path,
+) -> Result<()> {
     const W: u32 = 480;
     const H: u32 = 270;
 
     let device = create_d3d11_device()?;
     let context = unsafe { device.GetImmediateContext()? };
-    let (vs, ps) = compile_shader_pair(&device, shader_id)?;
+    let (vs, ps) = compile_shader_pair(&device, shader_id, custom_path)?;
 
     let constants = ShaderConstants::from_state(
         [W as f32, H as f32],
@@ -2081,6 +2193,8 @@ fn render_shader_preview_to_jpeg(shader_id: &str, preview_time: f32, out_path: &
         [10.0, 24.0, 36.0, 0.25],
         &ClockConfig::default(),
         DEFAULT_FONT_ADV,
+        [-1.0; 4],
+        [0.0; 4],
     );
     let cb = create_constant_buffer(&device, &constants)?;
 
@@ -2177,7 +2291,7 @@ mod tests {
     fn all_builtin_hlsl_shaders_compile_cleanly() {
         let vs = compile_hlsl(VS_SRC, "vs_main", "vs_5_0");
         assert!(vs.is_ok(), "VS failed: {:?}", vs.err());
-        assert_eq!(std::mem::size_of::<ShaderConstants>(), 192);
+        assert_eq!(std::mem::size_of::<ShaderConstants>(), 224);
         assert_eq!(std::mem::size_of::<ShaderConstants>() % 16, 0);
         for shader in BUILTIN_SHADERS {
             let src = pixel_shader_source(shader.id).expect("source");
@@ -2189,5 +2303,17 @@ mod tests {
                 res.err()
             );
         }
+
+        // Verify minimal sideloaded custom .hlsl snippet compiles with u_mouse & u_audio.
+        let tmp = std::env::temp_dir().join(format!("bloom_custom_test_{}.hlsl", std::process::id()));
+        std::fs::write(
+            &tmp,
+            "float4 renderShader(float2 uv) { float pulse = u_audio.x * 0.4 + 0.1; float glow = exp(-length(uv - u_mouse.zw) * 6.0); return float4(uv.x * pulse, uv.y * 0.5, glow, 1.0); }",
+        )
+        .unwrap();
+        let custom_src = custom_hlsl_pixel_source(&tmp).expect("custom wrap");
+        let _ = std::fs::remove_file(&tmp);
+        let custom_res = compile_hlsl(&custom_src, "ps_main", "ps_5_0");
+        assert!(custom_res.is_ok(), "Custom HLSL failed: {:?}", custom_res.err());
     }
 }

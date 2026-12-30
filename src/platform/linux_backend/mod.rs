@@ -65,6 +65,9 @@ pub fn init_platform() -> Option<PlatformRuntime> {
 pub fn init_worker_thread() {}
 pub fn shutdown_worker_thread() {}
 pub fn trim_memory() {}
+pub fn current_process_ram_mb() -> f32 {
+    0.0
+}
 pub fn set_window_titlebar_theme(_raw_hwnd: isize, _dark: bool) {}
 
 fn cmd_exists(name: &str) -> bool {
@@ -559,7 +562,7 @@ pub fn generate_thumbnail(source_path: &Path, kind: WallpaperKind) -> Option<Pat
             }
             None
         }
-        WallpaperKind::Shader => None,
+        WallpaperKind::Shader | WallpaperKind::Package | WallpaperKind::Scene => None,
     }
 }
 

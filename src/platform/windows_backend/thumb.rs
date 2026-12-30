@@ -35,9 +35,23 @@ pub fn generate_thumbnail(source_path: &Path, kind: WallpaperKind) -> Option<Pat
             .or_else(|_| generate_video_thumb_mf(source_path, &out_path, &MFVideoFormat_NV12))
             .or_else(|_| generate_ffmpeg_thumb(source_path, &out_path, true)),
         WallpaperKind::Shader => {
-            return crate::config::shader_id_from_path(source_path)
-                .and_then(|id| crate::platform::windows_backend::ensure_shader_thumbnail(&id));
+            if let Some(id) = crate::config::shader_id_from_path(source_path) {
+                return crate::platform::windows_backend::ensure_shader_thumbnail(&id);
+            }
+            crate::platform::windows_backend::render_custom_shader_thumbnail(source_path, &out_path)
         }
+        WallpaperKind::Package => {
+            crate::platform::windows_backend::render_pkg_thumbnail(source_path, &out_path)
+        }
+        WallpaperKind::Scene => crate::scene_server::detect_sideload_source(source_path)
+            .ok()
+            .and_then(|src| match src {
+                crate::scene_server::SideloadSource::WebScene { preview_path, .. } => preview_path,
+                _ => None,
+            })
+            .or_else(|| crate::scene_server::find_scene_preview(source_path))
+            .ok_or_else(|| anyhow::anyhow!("No preview image found in scene folder"))
+            .and_then(|preview| generate_image_thumb(&preview, &out_path)),
     };
 
     if res.is_ok() && out_path.exists() {
