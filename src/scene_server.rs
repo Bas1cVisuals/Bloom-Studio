@@ -53,8 +53,10 @@ pub struct PkgSummary {
 pub enum SideloadSource {
     WebScene {
         root: PathBuf,
+        #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
         entry: String,
         name: String,
+        #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
         preview_path: Option<PathBuf>,
     },
     WorkshopVideo {

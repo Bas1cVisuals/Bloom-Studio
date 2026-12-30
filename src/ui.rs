@@ -52,6 +52,7 @@ pub enum AppEvent {
     FilesPicked(Option<Vec<PathBuf>>),
     PickSceneFolder,
     SceneFolderPicked(Option<PathBuf>),
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     SyncPendingScenes,
     SceneControl {
         action: String,

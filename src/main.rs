@@ -1120,6 +1120,7 @@ impl EngineState {
         }
 
         let mut any_running = false;
+        #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
         let mut any_audio_target_running = false;
         for (mon_id, player) in self.players.iter_mut() {
             let mut p = want_paused.get(mon_id).copied().unwrap_or(global_pause);
