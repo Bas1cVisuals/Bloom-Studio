@@ -2053,7 +2053,7 @@
     },
     package: {
       renderer: "Native Rust PKGV00xx + D3D11 + Media Foundation",
-      mem: "Display-native VRAM (e.g. 14–127 MB) · 0 browser",
+      mem: "Measured 42–183 MB VRAM (720p–4K) · 0 browser",
       supports: "Sideloaded scene.pkg, puppets, sway, shaders, .ogg audio",
       limits: "No arbitrary SceneScript JS VM or full particle editor",
     },

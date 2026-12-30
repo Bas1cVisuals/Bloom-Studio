@@ -610,8 +610,11 @@ h2 { margin: 0 0 10px; font-size: clamp(26px, 3.4vw, 40px); letter-spacing: -0.0
 .tile p { margin: 0; font-size: 13.5px; color: var(--muted); }
 .tile code { background: var(--s2); padding: 1px 6px; border-radius: 6px; font-size: 12px; color: var(--text-soft); }
 
-/* Watermarked Cosmic Vault Gallery */
+/* Watermarked Cosmic Vault Gallery & Real App Screenshots */
 .cosmic-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.shots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+@media (max-width: 900px) { .shots-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .shots-grid { grid-template-columns: 1fr; } }
 .cosmic-card {
   position: relative;
   border: none;

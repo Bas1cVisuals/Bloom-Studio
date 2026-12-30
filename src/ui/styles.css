@@ -556,20 +556,24 @@ html[data-theme="light"] .clock-right-pane::-webkit-scrollbar-thumb:hover {
 
 .hero-row-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .hero-chips-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
 }
 
 .resource-chip {
+  height: 22px;
+  padding: 0 9px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   color: rgba(244, 244, 246, 0.86);
   background: rgba(10, 10, 14, 0.56);
@@ -2367,6 +2371,24 @@ html[data-theme="dark"] .ob-step-pill:not(.active) {
   font-size: 11px;
   color: #a1a1aa;
   min-height: 15px;
+}
+
+.ob-panel[data-ob-panel="autopilot"] .ob-panel-head {
+  font-size: 24px;
+  margin-top: 4px;
+}
+
+.ob-panel[data-ob-panel="autopilot"] .ob-stack-opts {
+  gap: 6px;
+}
+
+.ob-panel[data-ob-panel="autopilot"] .ob-row-opt {
+  padding: 10px 14px;
+}
+
+.ob-panel[data-ob-panel="autopilot"] .ob-startup-row {
+  margin-top: 9px;
+  padding-top: 9px;
 }
 
 .ob-stack-opts {
