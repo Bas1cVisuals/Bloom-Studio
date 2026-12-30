@@ -66,6 +66,12 @@
 | **Linux ARM64 / Raspberry Pi** | `ARM64` | [**Latest `.deb` (`arm64`)**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest) | [`boom-studio-linux-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-arm64.tar.gz) |
 | **macOS** | `ARM64` *(Apple Silicon)* | [**`BloomStudio-macOS-arm64.dmg`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-macOS-arm64.dmg) | [`boom-studio-macos-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-macos-arm64.tar.gz) |
 
+**Or install on Windows via [Scoop](https://scoop.sh/):**
+```powershell
+scoop bucket add bloom https://github.com/Bas1cVisuals/scoop-bloom
+scoop install bloom-studio
+```
+
 > **SmartScreen:** Unsigned indie builds may show *"Windows protected your PC"* — click **More info → Run anyway**. Every release includes **`SHA256SUMS.txt`** (`Get-FileHash .\BloomStudio-Setup-x86_64.exe -Algorithm SHA256`).
 >
 > *Note on naming:* Linux/macOS `.tar.gz`/`.deb` archives retain the legacy `boom-studio-*` prefix and the local Cosmic cache directory stays `%LOCALAPPDATA%\Aurapaper\` for backward compatibility with existing installs.
