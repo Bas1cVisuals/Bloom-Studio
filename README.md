@@ -69,17 +69,25 @@
 
 ---
 
-## Free Showcase Pack — Koi Pond (`.pkg`)
+## Free Showcase Packs (Separate from Core App)
 
+### Koi Pond — Interactive Single-File `.pkg`
 <p align="center">
   <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/koi-pond-pack-v1">
-    <img src="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/koi-pond-pack-v1/koi-pond-preview.jpg" alt="Koi Pond — Free Interactive .pkg Showcase Pack" width="640" />
+    <img src="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/koi-pond-pack-v1/koi-pond-preview.jpg" alt="Koi Pond — Free Interactive .pkg Showcase Pack" width="600" />
   </a>
 </p>
 
-- **Download:** [**`Koi Pond.pkg`** (`1.30 MB` · single file · free forever)](https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/koi-pond-pack-v1) — separate from the `2.57 MB` core app; zero third-party copyrighted `.pkg` files.
-- **How to use:** Open Bloom Studio `v3.1.2+` → **`+ Add Media`** → pick **`Koi Pond.pkg`** → click to apply.
-- **Features:** 3 looping watercolor koi (Catmull-Rom paths, S-curve tail waves, 5-tap blurred underwater shadows, tap-to-scatter), 12 spring-driven flora (`lotus`, `bud`, `pad`, `plant`), bare-desktop mouse ripples, and WASAPI audio-reactive bass ripples — **`0` browser processes · `~7–11 MB` texture VRAM**.
+- **Download:** [**`Koi.Pond.pkg`** (`1.30 MB` · single file · free forever)](https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/koi-pond-pack-v1) — Open Bloom Studio `v3.1.2+` → **`+ Add Media`** → pick **`Koi.Pond.pkg`** → apply (**`0` browser processes · `~7–11 MB` texture VRAM**; 3 looping koi, 12 spring-driven flora, bare-desktop tap/scatter & WASAPI bass ripples).
+
+### Trust the Process — Original Static Pack (`2560×1600`, 9 PNGs)
+<p align="center">
+  <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/trust-the-process-pack-v1">
+    <img src="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/trust-the-process-pack-v1/trust-the-process-preview.jpg" alt="Trust the Process — 2560x1600 Wallpaper Pack © 2026 Ritesh" width="600" />
+  </a>
+</p>
+
+- **Download:** [**`Trust-the-Process-2560x1600-v1.zip`** (`45.1 MB` · 9 lossless PNGs · `0%` GPU)](https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/trust-the-process-pack-v1) — **© 2026 Ritesh (Bas1c Visuals), All Rights Reserved.** Free to download for personal desktop/lock-screen use; do not sell, re-upload, or redistribute without written permission.
 
 ---
 
