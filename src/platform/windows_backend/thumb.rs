@@ -38,10 +38,32 @@ pub fn generate_thumbnail(source_path: &Path, kind: WallpaperKind) -> Option<Pat
             if let Some(id) = crate::config::shader_id_from_path(source_path) {
                 return crate::platform::windows_backend::ensure_shader_thumbnail(&id);
             }
+            if crate::platform::windows_backend::is_ripple_path(source_path) {
+                if let Some(bytes) =
+                    crate::platform::windows_backend::load_ripple_preview_bytes(source_path)
+                {
+                    if image::load_from_memory(&bytes)
+                        .map_err(anyhow::Error::from)
+                        .and_then(|img| save_jpeg_thumb(img, &out_path))
+                        .is_ok()
+                        && out_path.exists()
+                    {
+                        return Some(out_path);
+                    }
+                }
+            }
             crate::platform::windows_backend::render_custom_shader_thumbnail(source_path, &out_path)
         }
         WallpaperKind::Package => {
-            crate::platform::windows_backend::render_pkg_thumbnail(source_path, &out_path)
+            if let Some(bytes) =
+                crate::platform::windows_backend::load_ripple_preview_bytes(source_path)
+            {
+                image::load_from_memory(&bytes)
+                    .map_err(anyhow::Error::from)
+                    .and_then(|img| save_jpeg_thumb(img, &out_path))
+            } else {
+                crate::platform::windows_backend::render_pkg_thumbnail(source_path, &out_path)
+            }
         }
         WallpaperKind::Scene => crate::scene_server::detect_sideload_source(source_path)
             .ok()

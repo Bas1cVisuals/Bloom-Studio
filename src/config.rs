@@ -1007,7 +1007,7 @@ impl AppConfig {
         }
         if WallpaperKind::from_path(path).is_none() {
             return Err(format!(
-                "\"{name}\" is not a supported format (MP4, WebM, MKV, MOV, WMV, AVI, M4V, PNG, JPG, WebP, BMP, HLSL)."
+                "\"{name}\" is not a supported format (MP4, WebM, MKV, MOV, WMV, AVI, M4V, PNG, JPG, WebP, BMP, HLSL, PKG, .ripple.json)."
             ));
         }
         Ok(())

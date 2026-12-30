@@ -20,7 +20,9 @@ pub use clock_overlay::ClockOverlayPlayer;
 pub use pkg_player::PkgWallpaperPlayer;
 pub use pkg_preview::render_pkg_thumbnail;
 pub use player::{init_media_foundation, shutdown_media_foundation, VideoWallpaperPlayer};
-pub use ripple_player::{is_ripple_path, RippleWallpaperPlayer};
+pub use ripple_player::{
+    is_ripple_path, load_ripple_preview_bytes, pkg_has_ripple_json, RippleWallpaperPlayer,
+};
 pub use scene::{SceneOptions, SceneWallpaperPlayer};
 pub use shader::{
     ensure_shader_thumbnail, enumerate_system_fonts, render_custom_shader_thumbnail,

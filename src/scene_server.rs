@@ -44,6 +44,7 @@ pub struct PkgSummary {
     pub title: String,
     pub entry_count: u32,
     pub has_scene_json: bool,
+    pub has_ripple_json: bool,
     pub embedded_video: Option<String>,
     #[allow(dead_code)]
     pub embedded_preview: Option<String>,
@@ -102,6 +103,7 @@ pub fn inspect_pkg_file(path: &Path) -> Result<PkgSummary> {
 
     let mut entries = Vec::with_capacity(entry_count.min(4096) as usize);
     let mut has_scene_json = false;
+    let mut has_ripple_json = false;
     let mut embedded_video = None;
     let mut embedded_preview = None;
 
@@ -129,6 +131,8 @@ pub fn inspect_pkg_file(path: &Path) -> Result<PkgSummary> {
         let lower = name.to_ascii_lowercase();
         if lower == "scene.json" {
             has_scene_json = true;
+        } else if lower == "ripple.json" {
+            has_ripple_json = true;
         } else if embedded_video.is_none()
             && (lower.ends_with(".mp4") || lower.ends_with(".webm") || lower.ends_with(".mkv"))
         {
@@ -161,6 +165,7 @@ pub fn inspect_pkg_file(path: &Path) -> Result<PkgSummary> {
         title,
         entry_count,
         has_scene_json,
+        has_ripple_json,
         embedded_video,
         embedded_preview,
     })

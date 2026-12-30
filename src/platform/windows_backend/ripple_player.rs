@@ -17,7 +17,7 @@ use super::shader::{compile_hlsl, VS_SRC};
 use super::{attach_to_desktop, DesktopHost, OwnedHandle};
 use crate::config::{FitMode, ShaderParams};
 use crate::platform::{MonitorInfo, TickOutcome};
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -516,7 +516,51 @@ pub fn is_ripple_path(path: &Path) -> bool {
         .ends_with(".ripple.json")
 }
 
-pub fn load_ripple_config(path: &Path) -> Result<(RippleConfig, PathBuf)> {
+pub fn pkg_has_ripple_json(path: &Path) -> bool {
+    crate::scene_server::is_pkg_path(path)
+        && crate::pkg_engine::PkgArchive::open(path)
+            .ok()
+            .is_some_and(|a| a.has_entry("ripple.json"))
+}
+
+struct RippleBundle {
+    cfg: RippleConfig,
+    bg_bytes: Vec<u8>,
+    sprites: Vec<(RippleSpriteSpec, Vec<u8>)>,
+}
+
+fn load_ripple_bundle(path: &Path) -> Result<RippleBundle> {
+    if crate::scene_server::is_pkg_path(path) {
+        let mut arch = crate::pkg_engine::PkgArchive::open(path)
+            .with_context(|| format!("Failed to open ripple .pkg: {}", path.display()))?;
+        let raw_bytes = arch
+            .read_entry("ripple.json")
+            .context("Missing ripple.json inside .pkg archive")?;
+        let raw = String::from_utf8(raw_bytes).context("ripple.json is not valid UTF-8")?;
+        let trimmed = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+        let cfg: RippleConfig = serde_json::from_str(trimmed)
+            .with_context(|| format!("Invalid ripple.json in {}", path.display()))?;
+        let bg_key = cfg.image.replace('\\', "/");
+        let bg_bytes = arch
+            .read_entry(&bg_key)
+            .with_context(|| format!("Ripple background \"{bg_key}\" missing from .pkg"))?;
+        let mut sp_bytes = Vec::new();
+        for sp in cfg.sprites.iter().take(MAX_SPRITES) {
+            if sp.path.is_empty() {
+                continue;
+            }
+            let key = sp.image.replace('\\', "/");
+            if let Ok(bytes) = arch.read_entry(&key) {
+                sp_bytes.push((sp.clone(), bytes));
+            }
+        }
+        return Ok(RippleBundle {
+            cfg,
+            bg_bytes,
+            sprites: sp_bytes,
+        });
+    }
+
     let raw = std::fs::read_to_string(path)
         .with_context(|| format!("Failed to read ripple config: {}", path.display()))?;
     let trimmed = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
@@ -527,10 +571,66 @@ pub fn load_ripple_config(path: &Path) -> Result<(RippleConfig, PathBuf)> {
         let p = PathBuf::from(&cfg.image);
         if p.is_absolute() { p } else { base_dir.join(p) }
     };
-    if !img_path.is_file() {
-        bail!("Ripple image not found: {}", img_path.display());
+    let bg_bytes = std::fs::read(&img_path)
+        .with_context(|| format!("Ripple image not found: {}", img_path.display()))?;
+    let mut sp_bytes = Vec::new();
+    for sp in cfg.sprites.iter().take(MAX_SPRITES) {
+        if sp.path.is_empty() {
+            continue;
+        }
+        let p = {
+            let pb = PathBuf::from(&sp.image);
+            if pb.is_absolute() { pb } else { base_dir.join(pb) }
+        };
+        if let Ok(bytes) = std::fs::read(&p) {
+            sp_bytes.push((sp.clone(), bytes));
+        }
     }
-    Ok((cfg, img_path))
+    Ok(RippleBundle {
+        cfg,
+        bg_bytes,
+        sprites: sp_bytes,
+    })
+}
+
+/// Reads an embedded `preview.jpg` (or background image fallback) for instant card thumbnails.
+pub fn load_ripple_preview_bytes(path: &Path) -> Option<Vec<u8>> {
+    if crate::scene_server::is_pkg_path(path) {
+        let mut arch = crate::pkg_engine::PkgArchive::open(path).ok()?;
+        if !arch.has_entry("ripple.json") {
+            return None;
+        }
+        for name in ["preview.jpg", "preview.png", "preview.webp", "preview.jpeg"] {
+            if let Ok(bytes) = arch.read_entry(name) {
+                return Some(bytes);
+            }
+        }
+        let raw_bytes = arch.read_entry("ripple.json").ok()?;
+        let raw = String::from_utf8(raw_bytes).ok()?;
+        let trimmed = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+        let cfg: RippleConfig = serde_json::from_str(trimmed).ok()?;
+        return arch.read_entry(&cfg.image.replace('\\', "/")).ok();
+    }
+    if !is_ripple_path(path) {
+        return None;
+    }
+    let base_dir = path.parent().unwrap_or_else(|| Path::new("."));
+    for name in ["preview.jpg", "preview.png", "preview.webp", "preview.jpeg"] {
+        let p = base_dir.join(name);
+        if p.is_file() {
+            if let Ok(bytes) = std::fs::read(&p) {
+                return Some(bytes);
+            }
+        }
+    }
+    let raw = std::fs::read_to_string(path).ok()?;
+    let trimmed = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let cfg: RippleConfig = serde_json::from_str(trimmed).ok()?;
+    let p = {
+        let pb = PathBuf::from(&cfg.image);
+        if pb.is_absolute() { pb } else { base_dir.join(pb) }
+    };
+    std::fs::read(p).ok()
 }
 
 #[derive(Clone, Copy)]
@@ -714,14 +814,15 @@ fn screen_to_image_uv(
     }
 }
 
-fn upload_image_srv(
+fn upload_image_bytes_srv(
     device: &ID3D11Device,
-    img_path: &Path,
+    bytes: &[u8],
+    label: &str,
     max_w: u32,
     max_h: u32,
 ) -> Result<(ID3D11ShaderResourceView, u32, u32)> {
-    let img = image::open(img_path)
-        .with_context(|| format!("Failed to decode image {}", img_path.display()))?;
+    let img = image::load_from_memory(bytes)
+        .with_context(|| format!("Failed to decode image {label}"))?;
     let mut rgba = img.to_rgba8();
     let (mut w, mut h) = rgba.dimensions();
     if w > max_w.max(512) || h > max_h.max(512) {
@@ -812,21 +913,15 @@ unsafe fn upload_cb<T>(ctx: &ID3D11DeviceContext, buf: &ID3D11Buffer, val: &T) {
 
 fn load_live_sprites(
     device: &ID3D11Device,
-    cfg_path: &Path,
-    specs: &[RippleSpriteSpec],
+    sprite_items: &[(RippleSpriteSpec, Vec<u8>)],
     aspect: f32,
 ) -> Vec<LiveSprite> {
-    let base_dir = cfg_path.parent().unwrap_or_else(|| Path::new("."));
     let mut out = Vec::new();
-    for (i, sp) in specs.iter().take(MAX_SPRITES).enumerate() {
-        let p = {
-            let pb = PathBuf::from(&sp.image);
-            if pb.is_absolute() { pb } else { base_dir.join(pb) }
-        };
-        if !p.is_file() || sp.path.is_empty() {
+    for (i, (sp, bytes)) in sprite_items.iter().take(MAX_SPRITES).enumerate() {
+        if sp.path.is_empty() {
             continue;
         }
-        let Ok((srv, _, _)) = upload_image_srv(device, &p, 512, 512) else {
+        let Ok((srv, _, _)) = upload_image_bytes_srv(device, bytes, &sp.image, 512, 512) else {
             continue;
         };
         let u0 = sp.phase.rem_euclid(1.0);
@@ -1017,7 +1112,11 @@ impl RippleWallpaperPlayer {
         interactive: bool,
         audio_reactive: bool,
     ) -> Result<Self> {
-        let (cfg, img_path) = load_ripple_config(config_path)?;
+        let RippleBundle {
+            cfg,
+            bg_bytes,
+            sprites: sprite_items,
+        } = load_ripple_bundle(config_path)?;
         let hwnd = OwnedHwnd(create_host_window(monitor)?);
         attach_to_desktop(hwnd.raw(), host, monitor)?;
 
@@ -1025,9 +1124,10 @@ impl RippleWallpaperPlayer {
         let target_h = monitor.height.max(1) as u32;
         let d3d_device = create_d3d11_device()?;
         let context = unsafe { d3d_device.GetImmediateContext()? };
-        let (bg_srv, img_w, img_h) = upload_image_srv(&d3d_device, &img_path, target_w, target_h)?;
+        let (bg_srv, img_w, img_h) =
+            upload_image_bytes_srv(&d3d_device, &bg_bytes, &cfg.image, target_w, target_h)?;
         let aspect = img_w.max(1) as f32 / img_h.max(1) as f32;
-        let sprites = load_live_sprites(&d3d_device, config_path, &cfg.sprites, aspect);
+        let sprites = load_live_sprites(&d3d_device, &sprite_items, aspect);
 
         let vs_blob = compile_hlsl(VS_SRC, "vs_main", "vs_5_0")?;
         let ps_bg_blob = compile_hlsl(RIPPLE_PS_SRC, "ps_main", "ps_5_0")?;
@@ -1575,14 +1675,19 @@ mod tests {
             return;
         };
         let cfg_path = Path::new(&cfg_raw);
-        let (cfg, img_path) = load_ripple_config(cfg_path).expect("load ripple cfg");
+        let RippleBundle {
+            cfg,
+            bg_bytes,
+            sprites: sprite_items,
+        } = load_ripple_bundle(cfg_path).expect("load ripple bundle");
         let device = create_d3d11_device().expect("d3d11");
         let context = unsafe { device.GetImmediateContext().unwrap() };
         let width = 1344u32;
         let height = 756u32;
-        let (bg_srv, img_w, img_h) = upload_image_srv(&device, &img_path, width, height).unwrap();
+        let (bg_srv, img_w, img_h) =
+            upload_image_bytes_srv(&device, &bg_bytes, &cfg.image, width, height).unwrap();
         let aspect = img_w.max(1) as f32 / img_h.max(1) as f32;
-        let mut sprites = load_live_sprites(&device, cfg_path, &cfg.sprites, aspect);
+        let mut sprites = load_live_sprites(&device, &sprite_items, aspect);
         let vs_blob = compile_hlsl(VS_SRC, "vs_main", "vs_5_0").unwrap();
         let ps_bg_blob = compile_hlsl(RIPPLE_PS_SRC, "ps_main", "ps_5_0").unwrap();
         let ps_sp_blob = compile_hlsl(SPRITE_PS_SRC, "ps_main", "ps_5_0").unwrap();

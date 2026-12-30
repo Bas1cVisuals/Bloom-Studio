@@ -825,7 +825,8 @@ impl EngineState {
                 if let Some(host) = self.host {
                     let is_pkg = crate::scene_server::is_pkg_path(path);
                     #[cfg(target_os = "windows")]
-                    let is_ripple = crate::platform::is_ripple_path(path);
+                    let is_ripple = crate::platform::is_ripple_path(path)
+                        || (is_pkg && crate::platform::pkg_has_ripple_json(path));
                     #[cfg(not(target_os = "windows"))]
                     let is_ripple = path
                         .to_string_lossy()
@@ -1642,7 +1643,7 @@ impl EngineState {
                                     skipped.push((display_name, notice));
                                 }
                             }
-                        } else if info.has_scene_json {
+                        } else if info.has_scene_json || info.has_ripple_json {
                             let pkg_file = if path.is_dir() {
                                 path.join("scene.pkg")
                             } else {
@@ -1982,7 +1983,7 @@ fn spawn_file_picker_worker(proxy: EventLoopProxy<AppEvent>) {
                 "Wallpapers, Videos & Packages",
                 &[
                     "mp4", "webm", "mkv", "mov", "wmv", "avi", "m4v", "png", "jpg", "jpeg", "webp",
-                    "bmp", "hlsl", "pkg",
+                    "bmp", "hlsl", "pkg", "json",
                 ],
             )
             .pick_files();
