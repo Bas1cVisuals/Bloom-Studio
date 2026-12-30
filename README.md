@@ -25,14 +25,18 @@
 
 <p align="center">
   <strong>A native desktop wallpaper engine that gets out of your way.</strong><br/>
-  <strong>~2.57 MB Rust engine</strong> for Windows, Linux, and macOS — single-decode multi-monitor sync, native sideloaded <code>.pkg</code> scenes, 12 D3D11 HLSL shaders, single-file interactive ripple packs, Universal Clock Studio, and an <strong>on-demand WebView2 UI</strong> that destroys itself when closed to the tray.
+  <strong>~2.57 MB download · ~43 MB dual-display RAM · Zero background browser processes</strong>
 </p>
+
+- **Zero Bloat:** Pure Rust engine for Windows, Linux, and macOS. The UI unloads completely when closed to the tray, static wallpapers use **0% GPU**, and synced monitors share **1 video decoder**.
+- **Interactive & Audio-Reactive:** 12 built-in shaders, single-file **`Koi.Pond.pkg`** living-pond water ripples, sideloaded `.pkg` scenes, optional audio reactivity, and a customizable desktop clock on every wallpaper style.
+- **100% Free & Open Source:** MIT-licensed with no subscriptions, no ads, and no telemetry.
 
 <p align="center">
   <a href="https://bloomstudio.bas1cvisuals.online/"><strong>Website</strong></a> ·
   <a href="#download--install"><strong>Download</strong></a> ·
+  <a href="#free-showcase-packs-separate-from-core-app"><strong>Koi Pond .pkg</strong></a> ·
   <a href="#screenshots"><strong>Screenshots</strong></a> ·
-  <a href="#free-showcase-pack--koi-pond"><strong>Koi Pond .pkg</strong></a> ·
   <a href="#architecture--benchmarks"><strong>Benchmarks</strong></a> ·
   <a href="docs/AUTHORING.md"><strong>Authoring Docs</strong></a> ·
   <a href="CHANGELOG.md"><strong>Changelog</strong></a> ·
@@ -45,11 +49,10 @@
 
 ---
 
-## What's New in `v3.1.2`
+## Latest Release: `v3.1.2`
 
-- **Single-file `.pkg` Ripple Packs (Beginner-Friendly):** Download **`Koi Pond.pkg` (`1.30 MB`)**, click **`+ Add Media`**, pick the file — **no unzipping, no loose folders, automatic `480×270` thumbnail**, streamed directly from RAM in native D3D11 (`0` browser processes). Also adds `.json` to the file picker for loose `.ripple.json` sidecars.
-- **Docs & link fixes:** Fixed the macOS download table link (`BloomStudio-macOS-arm64.dmg`), removed already-shipped items from the roadmap, added hardware context to benchmarks, and split full history into [`CHANGELOG.md`](CHANGELOG.md) and authoring specs into [`docs/AUTHORING.md`](docs/AUTHORING.md).
-- *Full history (`v3.1.1` high-Hz pacing, `MDLS0004` GPU bone skinning, Custom Clock hex color, Mouse On/Off gating, `v3.0.0` Zero-Stroke overhaul):* see **[`CHANGELOG.md`](CHANGELOG.md)**.
+- **Single-file `.pkg` Ripple Packs:** Download **`Koi.Pond.pkg`** (`1.30 MB`), click **`+ Add Media`**, and apply — no unzipping, no loose folders, automatic preview thumbnail.
+- **Streamlined docs & fixed macOS link:** Full release notes and technical changes live in [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
