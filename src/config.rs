@@ -311,6 +311,7 @@ pub fn sanitize_hex_color(raw: &str) -> String {
 }
 
 /// Parses a `#rrggbb` hex string into normalized linear-ish `[r, g, b]` in `0.0..=1.0`.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub fn parse_hex_rgb(raw: &str) -> [f32; 3] {
     let clean = sanitize_hex_color(raw);
     let h = &clean[1..];

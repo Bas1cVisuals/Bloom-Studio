@@ -483,6 +483,7 @@ struct EngineState {
     last_stats_push: Instant,
     duck_gain: f32,
     other_media_playing: bool,
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     last_duck_poll: Instant,
     manual_paused: bool,
     fullscreen_paused: bool,
