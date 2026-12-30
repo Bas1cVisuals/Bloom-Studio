@@ -387,6 +387,11 @@ Click **Add Scene** (or drag a folder onto Studio). Bloom starts an **isolated, 
 Scenes optionally read `window.__bloom.audio` (`[bass, mid, treble, rms]`) or define `window.onBloomAudio(b, m, t, r)`. Global Mute/Volume/Pause controls automatically suspend `<audio>`, `<video>`, `AudioContext`, and `requestAnimationFrame`.
 
 ### 3. Interactive `.ripple.json` Living-Pond Sidecar (Zero Bundled Media)
+
+> **Free Showcase Pack — [Download Koi Pond (`koi-pond-pack-v1` · `1.29 MB`)](https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/koi-pond-pack-v1)**
+> <br/><img src="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/koi-pond-pack-v1/koi-pond-preview.jpg" alt="Koi Pond — Free Living-Pond Ripple Pack preview" width="520" />
+> <br/><sub>Open `.ripple.json` pack (separate from the `2.57 MB` core app, free forever — zero third-party `.pkg` files). **0 browser processes · ~7–11 MB texture VRAM** · 3 swimming koi, 12 spring-driven lily pads & lotus blooms, bare-desktop tap/scatter & WASAPI bass ripples. Unzip and drag `Koi Pond.ripple.json` into Bloom Studio `v3.1.1+`.</sub>
+
 Pair any local pond/water image + optional transparent top-down sprites with a `.ripple.json` sidecar file and load it in Bloom Studio (Windows D3D11):
 
 ```json
