@@ -86,7 +86,7 @@ $srcImg.Dispose()
 
 # Stamp Version & ProcessorArchitecture in AppxManifest.xml
 $manifestSrc = Get-Content -Raw (Join-Path $scriptDir "AppxManifest.xml")
-$manifestOut = $manifestSrc -creplace 'Version="[^"]+"', "Version=`"$Version`"" -creplace 'ProcessorArchitecture="[^"]+"', "ProcessorArchitecture=`"$Arch`""
+$manifestOut = $manifestSrc -creplace '\bVersion="[^"]+"', "Version=`"$Version`"" -creplace '\bProcessorArchitecture="[^"]+"', "ProcessorArchitecture=`"$Arch`""
 [System.IO.File]::WriteAllText((Join-Path $stage "AppxManifest.xml"), $manifestOut, (New-Object System.Text.UTF8Encoding($false)))
 
 $outMsix = Join-Path $OutputDir ("BloomStudio-" + $Version + "-" + $Arch + ".msix")
