@@ -142,16 +142,16 @@ Download from [trust-the-process-pack-v1](https://github.com/Bas1cVisuals/Bloom-
 
 | | |
 | :---: | :---: |
-| <img src=".github/assets/v3-1/05-studio-dark.jpg" alt="Dark Dashboard" width="100%" /><br/><sub>Dark theme dashboard</sub> | <img src=".github/assets/v3-1/06-studio-light-shaders.jpg" alt="Light Mode and Shaders" width="100%" /><br/><sub>Light theme & shaders tab</sub> |
-| <img src=".github/assets/v3-1/07-clock-studio-split.jpg" alt="Clock Studio" width="100%" /><br/><sub>Clock Studio with drag preview & custom color</sub> | <img src=".github/assets/v3-1/09-scenes-rotation.jpg" alt="Scenes and Rotation" width="100%" /><br/><sub>Scenes, playlists & folder rotation</sub> |
+| <img src=".github/assets/v3-2/01-dashboard-dark.jpg" alt="Bloom Studio v3.2.0 Dashboard" width="100%" /><br/><sub>`v3.2.0` dashboard with Koi Pond (Ripple), shared sync & Cosmic bar</sub> | <img src=".github/assets/v3-1/06-studio-light-shaders.jpg" alt="Light Mode and Shaders" width="100%" /><br/><sub>Light theme & shaders tab</sub> |
+| <img src=".github/assets/v3-2/02-settings-dark.jpg" alt="Settings with Windows Accent Sync" width="100%" /><br/><sub>Settings (Windows accent color sync & power controls)</sub> | <img src=".github/assets/v3-2/03-scenes-folder-rotate.jpg" alt="Scenes and Folder Auto-Rotate" width="100%" /><br/><sub>Scenes, playlists & folder auto-rotate</sub> |
 
 <details>
 <summary>More screenshots</summary>
 
 | | |
 | :---: | :---: |
-| <img src=".github/assets/v3-1/01-setup-intro.jpg" alt="Setup Intro" width="100%" /> | <img src=".github/assets/v3-1/02-setup-appearance.jpg" alt="Appearance" width="100%" /> |
-| <img src=".github/assets/v3-1/03-setup-autopilot.jpg" alt="Autopilot" width="100%" /> | <img src=".github/assets/v3-1/08-settings-dark.jpg" alt="Settings" width="100%" /> |
+| <img src=".github/assets/v3-1/07-clock-studio-split.jpg" alt="Clock Studio" width="100%" /> | <img src=".github/assets/v3-1/01-setup-intro.jpg" alt="Setup Intro" width="100%" /> |
+| <img src=".github/assets/v3-1/02-setup-appearance.jpg" alt="Appearance" width="100%" /> | <img src=".github/assets/v3-1/03-setup-autopilot.jpg" alt="Autopilot" width="100%" /> |
 
 </details>
 
