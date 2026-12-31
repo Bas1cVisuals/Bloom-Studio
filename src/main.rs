@@ -226,6 +226,7 @@ fn is_clock_only_patch(patch: &SettingsPatch) -> bool {
         && patch.shader_audio_reactive.is_none()
         && patch.enable_html_pages.is_none()
         && patch.duck_on_media.is_none()
+        && patch.sync_windows_accent.is_none()
 }
 
 fn is_volume_only_patch(patch: &SettingsPatch) -> bool {
@@ -250,6 +251,7 @@ fn is_volume_only_patch(patch: &SettingsPatch) -> bool {
         && patch.shader_audio_reactive.is_none()
         && patch.enable_html_pages.is_none()
         && patch.duck_on_media.is_none()
+        && patch.sync_windows_accent.is_none()
 }
 
 fn should_start_minimized(
@@ -514,7 +516,7 @@ struct EngineState {
 fn log_line(msg: &str) {
     let dir = AppConfig::data_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let path = dir.join("aurapaper.log");
+    let path = dir.join("bloom.log");
     // Cap log file at ~128 KB to avoid unbounded growth
     if let Ok(meta) = std::fs::metadata(&path) {
         if meta.len() > 128 * 1024 {
@@ -537,7 +539,7 @@ fn format_media_error_message(code: u32) -> &'static str {
         2 => "Could not read the video stream from disk.",
         3 => "Could not decode this video. Try re-encoding as MP4 (H.264).",
         4 => "Unsupported or corrupted video format. Try MP4, WebM, MKV, or MOV.",
-        _ => "Live video playback encountered an error. Check aurapaper.log for details.",
+        _ => "Live video playback encountered an error. Check bloom.log for details.",
     }
 }
 
@@ -987,7 +989,7 @@ impl EngineState {
                         Err(e) => {
                             log_line(&format!("Live player init failed on {}: {e:#}", mon_id));
                             #[cfg(target_os = "windows")]
-                            let msg = "Could not start live wallpaper playback on a display. Check codec or GPU support in aurapaper.log.".to_string();
+                            let msg = "Could not start live wallpaper playback on a display. Check codec or GPU support in bloom.log.".to_string();
                             #[cfg(not(target_os = "windows"))]
                             let msg = format!("{e}");
                             self.last_error = Some(msg);
@@ -1128,6 +1130,47 @@ impl EngineState {
 
     fn apply_all_configured(&mut self, tray: &TrayHost) {
         self.reconcile_wallpapers(tray, false);
+        self.sync_active_windows_accent();
+    }
+
+    fn sync_active_windows_accent(&self) {
+        #[cfg(target_os = "windows")]
+        {
+            if !self.config.settings.sync_windows_accent {
+                return;
+            }
+            let Some(active) = self
+                .config
+                .active_wallpaper_id
+                .as_deref()
+                .and_then(|id| self.config.find_wallpaper(id))
+            else {
+                return;
+            };
+            let source = active
+                .thumb_path
+                .clone()
+                .filter(|p| p.exists())
+                .or_else(|| {
+                    (active.kind == WallpaperKind::Static && active.path.exists())
+                        .then(|| active.path.clone())
+                });
+            if let Some(img_path) = source {
+                std::thread::spawn(move || {
+                    if let Some((r, g, b)) =
+                        crate::platform::accent::sample_dominant_rgb(&img_path)
+                    {
+                        if let Err(err) =
+                            crate::platform::accent::apply_windows_accent_rgb(
+                                r, g, b,
+                            )
+                        {
+                            eprintln!("[accent] sync failed: {err:#}");
+                        }
+                    }
+                });
+            }
+        }
     }
 
     fn refresh_fullscreen_state(&mut self, tray: &TrayHost) -> bool {
@@ -1442,6 +1485,17 @@ impl EngineState {
                 self.duck_gain = 1.0;
             }
         }
+        if let Some(sync_acc) = patch.sync_windows_accent {
+            if self.config.settings.sync_windows_accent != sync_acc {
+                self.config.settings.sync_windows_accent = sync_acc;
+                #[cfg(target_os = "windows")]
+                if sync_acc {
+                    self.sync_active_windows_accent();
+                } else {
+                    crate::platform::accent::restore_windows_accent();
+                }
+            }
+        }
         if let Some(show_cosmic) = patch.show_cosmic {
             self.config.settings.show_cosmic = show_cosmic;
         }
@@ -1713,7 +1767,66 @@ impl EngineState {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos() as u64)
             .unwrap_or(0);
-        let Some(next_id) = self.config.next_wallpaper_id(seed) else {
+        let next_id = if let Some(folder) = self.config.playlist.folder_path.clone() {
+            let files = crate::config::scan_playlist_folder(&folder);
+            if files.is_empty() {
+                None
+            } else {
+                let current_path = self
+                    .config
+                    .active_wallpaper_id
+                    .as_deref()
+                    .and_then(|id| self.config.find_wallpaper(id))
+                    .map(|w| w.path.clone());
+                let target_path = if files.len() == 1 {
+                    files[0].clone()
+                } else if self.config.playlist.shuffle {
+                    let candidates: Vec<&PathBuf> = files
+                        .iter()
+                        .filter(|p| {
+                            current_path
+                                .as_ref()
+                                .is_none_or(|cur| !crate::config::paths_equivalent(p, cur))
+                        })
+                        .collect();
+                    let list = if candidates.is_empty() {
+                        files.iter().collect()
+                    } else {
+                        candidates
+                    };
+                    list[(seed as usize) % list.len()].clone()
+                } else if let Some(cur) = current_path.as_ref() {
+                    if let Some(pos) = files
+                        .iter()
+                        .position(|p| crate::config::paths_equivalent(p, cur))
+                    {
+                        files[(pos + 1) % files.len()].clone()
+                    } else {
+                        files[0].clone()
+                    }
+                } else {
+                    files[0].clone()
+                };
+                if let Some(existing) = self
+                    .config
+                    .wallpapers
+                    .iter()
+                    .find(|w| crate::config::paths_equivalent(&w.path, &target_path))
+                {
+                    Some(existing.id.clone())
+                } else {
+                    let _ = self.add_files(vec![target_path.clone()], tray);
+                    self.config
+                        .wallpapers
+                        .iter()
+                        .find(|w| crate::config::paths_equivalent(&w.path, &target_path))
+                        .map(|w| w.id.clone())
+                }
+            }
+        } else {
+            self.config.next_wallpaper_id(seed)
+        };
+        let Some(next_id) = next_id else {
             return false;
         };
         self.manual_paused = false;
@@ -2000,6 +2113,17 @@ fn spawn_scene_folder_picker_worker(proxy: EventLoopProxy<AppEvent>) {
             .pick_folder();
         shutdown_worker_thread();
         let _ = proxy.send_event(AppEvent::SceneFolderPicked(folder));
+    });
+}
+
+fn spawn_playlist_folder_picker_worker(proxy: EventLoopProxy<AppEvent>) {
+    std::thread::spawn(move || {
+        init_worker_thread();
+        let folder = rfd::FileDialog::new()
+            .set_title("Choose Auto-Rotate Wallpaper Folder")
+            .pick_folder();
+        shutdown_worker_thread();
+        let _ = proxy.send_event(AppEvent::PlaylistFolderPicked(folder));
     });
 }
 
@@ -2785,6 +2909,34 @@ fn main() {
                         spawn_scene_folder_picker_worker(proxy.clone());
                     }
                 }
+                AppEvent::PickPlaylistFolder => {
+                    let mut st = state.borrow_mut();
+                    if !st.file_dialog_open {
+                        st.file_dialog_open = true;
+                        spawn_playlist_folder_picker_worker(proxy.clone());
+                    }
+                }
+                AppEvent::PlaylistFolderPicked(folder) => {
+                    let mut st = state.borrow_mut();
+                    st.file_dialog_open = false;
+                    if let Some(dir) = folder {
+                        st.config.playlist.folder_path = Some(dir);
+                        st.config.playlist.enabled = true;
+                        st.last_playlist_rotate_at = Instant::now();
+                        st.persist_config();
+                    }
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                }
+                AppEvent::ClearPlaylistFolder => {
+                    let mut st = state.borrow_mut();
+                    st.config.playlist.folder_path = None;
+                    st.persist_config();
+                    if let Some(ui) = &ui_window {
+                        ui.push_state(&st.ui_payload());
+                    }
+                }
                 AppEvent::SceneFolderPicked(folder) => {
                     let to_thumb = {
                         let mut st = state.borrow_mut();
@@ -3427,7 +3579,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("aurapaper_reconcile_{now}"));
+        let dir = std::env::temp_dir().join(format!("bloom_reconcile_{now}"));
         std::fs::create_dir_all(&dir).unwrap();
         let vid_a = dir.join("a.mp4");
         let vid_b = dir.join("b.mp4");
@@ -3520,7 +3672,7 @@ mod tests {
         assert!(format_media_error_message(2).contains("read"));
         assert!(format_media_error_message(3).contains("decode"));
         assert!(format_media_error_message(4).contains("Unsupported"));
-        assert!(format_media_error_message(99).contains("aurapaper.log"));
+        assert!(format_media_error_message(99).contains("bloom.log"));
 
         let one = summarize_skipped_imports(&[("note.txt".into(), "Skipped note".into())]);
         assert_eq!(one, "Skipped note");

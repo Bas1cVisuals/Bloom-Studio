@@ -197,21 +197,21 @@ fn pick_gh_asset<'a>(
         ],
         ("linux", "x86_64", InstallMode::LinuxPackage) => &[
             ("linux-x86_64-deb", "_amd64.deb"),
-            ("linux-x86_64-tarball", "boom-studio-linux-x86_64.tar.gz"),
+            ("linux-x86_64-tarball", "bloom-studio-linux-x86_64.tar.gz"),
         ],
         ("linux", "x86_64", _) => &[
-            ("linux-x86_64-tarball", "boom-studio-linux-x86_64.tar.gz"),
+            ("linux-x86_64-tarball", "bloom-studio-linux-x86_64.tar.gz"),
         ],
         ("linux", "aarch64", InstallMode::LinuxPackage) => &[
             ("linux-arm64-deb", "_arm64.deb"),
-            ("linux-arm64-tarball", "boom-studio-linux-arm64.tar.gz"),
+            ("linux-arm64-tarball", "bloom-studio-linux-arm64.tar.gz"),
         ],
         ("linux", "aarch64", _) => &[
-            ("linux-arm64-tarball", "boom-studio-linux-arm64.tar.gz"),
+            ("linux-arm64-tarball", "bloom-studio-linux-arm64.tar.gz"),
         ],
         ("macos", "aarch64", _) => &[
-            ("macos-arm64-dmg", "BoomStudio-macOS-arm64.dmg"),
-            ("macos-arm64-tarball", "boom-studio-macos-arm64.tar.gz"),
+            ("macos-arm64-dmg", "BloomStudio-macOS-arm64.dmg"),
+            ("macos-arm64-tarball", "bloom-studio-macos-arm64.tar.gz"),
         ],
         _ => return None,
     };
@@ -457,10 +457,10 @@ mod tests {
     fn extracts_safe_asset_filename_from_release_url() {
         assert_eq!(
             filename_from_url(
-                "https://github.com/Bas1cVisuals/AuraPaper/releases/download/v0.2.1/AuraPaper-Setup-x86_64.exe",
+                "https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/v3.2.0/BloomStudio-Setup-x86_64.exe",
                 "windows-x86_64-installer"
             ),
-            "AuraPaper-Setup-x86_64.exe"
+            "BloomStudio-Setup-x86_64.exe"
         );
     }
 }

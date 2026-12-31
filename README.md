@@ -25,7 +25,7 @@
 
 <p align="center">
   <strong>A native desktop wallpaper engine that gets out of your way.</strong><br/>
-  <strong>~2.57 MB download · ~43 MB dual-display RAM · Zero background browser processes</strong>
+  <strong>~2.75 MB download · ~43 MB dual-display RAM · Zero background browser processes</strong>
 </p>
 
 - **Zero Bloat:** Pure Rust engine for Windows, Linux, and macOS. The UI unloads completely when closed to the tray, static wallpapers use **0% GPU**, and synced monitors share **1 video decoder**.
@@ -49,10 +49,13 @@
 
 ---
 
-## Latest Release: `v3.1.2`
+## Latest Release: `v3.2.0`
 
-- **Single-file `.pkg` Ripple Packs:** Download **`Koi.Pond.pkg`** (`1.30 MB`), click **`+ Add Media`**, and apply — no unzipping, no loose folders, automatic preview thumbnail.
-- **Streamlined docs & fixed macOS link:** Full release notes and technical changes live in [`CHANGELOG.md`](CHANGELOG.md).
+- **True Shared Dual-Monitor Output:** Synced monitors with matching resolution/fit mode share **1 DirectComposition swapchain directly** (no duplicate swapchain VRAM, `TransferVideoFrame`, or `Present`), with automatic self-promotion if the primary display is unplugged or reassigned.
+- **Folder Auto-Rotate:** Pick any local folder inside **Scenes → Playlist Rotation** to cycle images, videos, or `.pkg` files automatically with shuffle and wake-switch support.
+- **Windows Accent Color Sync:** Opt-in toggle in **Settings → Appearance** samples the active wallpaper's dominant vibrant color once per switch (`0%` idle CPU) and restores your original Windows color when turned off.
+- **Upgraded Update Detector:** Direct **Download / Install & Restart** action on the top banner, subtle update dot on the **Settings** gear icon, and fixed macOS `.dmg` matching.
+- **Full `bloom-studio` De-Branding & SignPath Prep:** Renamed crate, protocols (`bloom://`), logs (`bloom.log`), installer, and `%LOCALAPPDATA%\BloomStudio\` data dir (with automatic 1-time migration from `Aurapaper`). Added [`CODE_SIGNING_POLICY.md`](CODE_SIGNING_POLICY.md) and least-privilege CI/release workflows.
 
 ---
 
@@ -62,9 +65,9 @@
 | :--- | :--- | :--- | :--- |
 | **Windows 10 / 11** | `x86_64` *(Most PCs)* | [**`BloomStudio-Setup-x86_64.exe`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe) | [`Bloom-Studio-windows-x86_64.exe`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe) |
 | **Windows 11 on ARM** | `ARM64` *(Snapdragon X)* | [**`BloomStudio-Setup-arm64.exe`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-arm64.exe) | [`Bloom-Studio-windows-arm64.exe`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-arm64.exe) |
-| **Ubuntu / Debian** | `x86_64` | [**Latest `.deb` (`amd64`)**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest) | [`boom-studio-linux-x86_64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-x86_64.tar.gz) |
-| **Linux ARM64 / Raspberry Pi** | `ARM64` | [**Latest `.deb` (`arm64`)**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest) | [`boom-studio-linux-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-linux-arm64.tar.gz) |
-| **macOS** | `ARM64` *(Apple Silicon)* | [**`BloomStudio-macOS-arm64.dmg`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-macOS-arm64.dmg) | [`boom-studio-macos-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/boom-studio-macos-arm64.tar.gz) |
+| **Ubuntu / Debian** | `x86_64` | [**Latest `.deb` (`amd64`)**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest) | [`bloom-studio-linux-x86_64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/bloom-studio-linux-x86_64.tar.gz) |
+| **Linux ARM64 / Raspberry Pi** | `ARM64` | [**Latest `.deb` (`arm64`)**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest) | [`bloom-studio-linux-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/bloom-studio-linux-arm64.tar.gz) |
+| **macOS** | `ARM64` *(Apple Silicon)* | [**`BloomStudio-macOS-arm64.dmg`**](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-macOS-arm64.dmg) | [`bloom-studio-macos-arm64.tar.gz`](https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/bloom-studio-macos-arm64.tar.gz) |
 
 **Or install on Windows via [Scoop](https://scoop.sh/):**
 ```powershell
@@ -74,7 +77,7 @@ scoop install bloom-studio
 
 > **SmartScreen:** Unsigned indie builds may show *"Windows protected your PC"* — click **More info → Run anyway**. Every release includes **`SHA256SUMS.txt`** (`Get-FileHash .\BloomStudio-Setup-x86_64.exe -Algorithm SHA256`).
 >
-> *Note on naming:* Linux/macOS `.tar.gz`/`.deb` archives retain the legacy `boom-studio-*` prefix and the local Cosmic cache directory stays `%LOCALAPPDATA%\Aurapaper\` for backward compatibility with existing installs.
+> *Note on data migration:* Upgrading from older installs automatically migrates `%LOCALAPPDATA%\Aurapaper\` to `%LOCALAPPDATA%\BloomStudio\` on first launch.
 
 ---
 
@@ -126,7 +129,7 @@ scoop install bloom-studio
 
 ```mermaid
 flowchart LR
-    subgraph Engine ["Always-On Native Rust Engine (~2.57 MB x64)"]
+    subgraph Engine ["Always-On Native Rust Engine (~2.75 MB x64)"]
         MF["D3D11 + DirectComposition + Media Foundation"]
         Pkg["Native PKGV00xx + WE-GLSL + Ripple Engine"]
         Clk["Universal Clock Overlay (0 Cost When Off)"]
@@ -166,7 +169,7 @@ flowchart LR
 ## Quick Links & Authoring
 
 - **Create your own `.pkg` Ripple Packs, `.ripple.json` sidecars, `.hlsl` shaders & HTML5 scenes:** **[`docs/AUTHORING.md`](docs/AUTHORING.md)**
-- **Full release history (`v1.0` → `v3.1.2`):** **[`CHANGELOG.md`](CHANGELOG.md)**
+- **Full release history (`v1.0` → `v3.2.0`):** **[`CHANGELOG.md`](CHANGELOG.md)**
 - **Keyboard shortcuts:** `Space` pause · `M` mute · `G` Eco 30 FPS · `Ctrl+F` search · `Esc` close · global `Ctrl+Alt+Shift + P/N/M/E` (opt-in)
 - **Build from source:** `.\build.ps1 -Arch x64` (Windows) · `cargo build --release` (Linux with `libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev`, macOS)
 
@@ -174,8 +177,8 @@ flowchart LR
 
 ## Roadmap
 
-### Shipped (`v3.1.2`)
-- [x] `~2.57 MB` native Rust engine with high-Hz `CreateWaitableTimerExW` pacing & single-decode multi-monitor sync
+### Shipped (`v3.2.0`)
+- [x] `~2.75 MB` native Rust engine with high-Hz `CreateWaitableTimerExW` pacing & single-decode multi-monitor sync
 - [x] Native sideloaded `.pkg` D3D11 renderer (`MDLS0004` GPU skinning, 19-string physics, WE-GLSL → HLSL, in-memory audio)
 - [x] Single-file `.pkg` Ripple Packs + `.ripple.json` sidecars with auto `480×270` thumbnails & free `Koi Pond.pkg`
 - [x] 12 D3D11 HLSL shaders + custom `.hlsl` + opt-in WASAPI audio reactivity

@@ -349,7 +349,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("boom_thumb_test_{now}"));
+        let dir = std::env::temp_dir().join(format!("bloom_thumb_test_{now}"));
         std::fs::create_dir_all(&dir).unwrap();
         let dst = dir.join("preview.jpg");
         let img = image::DynamicImage::ImageRgba8(ImageBuffer::from_pixel(

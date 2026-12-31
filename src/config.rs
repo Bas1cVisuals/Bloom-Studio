@@ -41,7 +41,7 @@ fn config_writer_tx() -> &'static mpsc::Sender<ConfigWriteMsg> {
                         if let Err(e) = write_atomic_json(&path, &json) {
                             let log_dir = AppConfig::data_dir();
                             let _ = fs::create_dir_all(&log_dir);
-                            let log_path = log_dir.join("aurapaper.log");
+                            let log_path = log_dir.join("bloom.log");
                             if let Ok(mut f) = fs::OpenOptions::new()
                                 .create(true)
                                 .append(true)
@@ -464,6 +464,7 @@ pub struct PlaylistConfig {
     pub shuffle: bool,
     pub on_wake: bool,
     pub item_ids: Vec<String>,
+    pub folder_path: Option<PathBuf>,
     pub day_night_enabled: bool,
     pub day_start_hour: u8,
     pub night_start_hour: u8,
@@ -479,6 +480,7 @@ impl Default for PlaylistConfig {
             shuffle: false,
             on_wake: false,
             item_ids: Vec::new(),
+            folder_path: None,
             day_night_enabled: false,
             day_start_hour: 7,
             night_start_hour: 19,
@@ -486,6 +488,32 @@ impl Default for PlaylistConfig {
             night_wallpaper_id: None,
         }
     }
+}
+
+/// Scans a user-chosen rotation folder for supported wallpaper files (non-recursive, sorted, capped at 250).
+pub fn scan_playlist_folder(folder: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| {
+            if !p.is_file() {
+                return false;
+            }
+            let Some(ext) = p.extension().and_then(|s| s.to_str()) else {
+                return false;
+            };
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "bmp" | "mp4" | "webm" | "mkv" | "mov" | "pkg"
+            )
+        })
+        .collect();
+    files.sort();
+    files.truncate(250);
+    files
 }
 
 impl PlaylistConfig {
@@ -538,6 +566,8 @@ pub struct Settings {
     pub enable_html_pages: bool,
     #[serde(default = "default_true")]
     pub duck_on_media: bool,
+    #[serde(default)]
+    pub sync_windows_accent: bool,
 }
 
 impl Default for Settings {
@@ -564,6 +594,7 @@ impl Default for Settings {
             shader_audio_reactive: false,
             enable_html_pages: false,
             duck_on_media: true,
+            sync_windows_accent: false,
         }
     }
 }
@@ -646,22 +677,30 @@ impl AppConfig {
         #[cfg(target_os = "windows")]
         {
             if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-                return PathBuf::from(local).join("Aurapaper");
+                let new_dir = PathBuf::from(&local).join("BloomStudio");
+                let old_dir = PathBuf::from(local).join("Aurapaper");
+                if !new_dir.exists() && old_dir.exists() {
+                    let _ = std::fs::rename(&old_dir, &new_dir);
+                }
+                if new_dir.exists() || !old_dir.exists() {
+                    return new_dir;
+                }
+                return old_dir;
             }
             if let Some(home) = std::env::var_os("USERPROFILE") {
-                return PathBuf::from(home).join(".aurapaper");
+                return PathBuf::from(home).join(".bloom-studio");
             }
-            PathBuf::from(".aurapaper")
+            PathBuf::from(".bloom-studio")
         }
         #[cfg(not(target_os = "windows"))]
         {
             if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
-                return PathBuf::from(xdg).join("aurapaper");
+                return PathBuf::from(xdg).join("bloom-studio");
             }
             if let Some(home) = std::env::var_os("HOME") {
-                return PathBuf::from(home).join(".local/share/aurapaper");
+                return PathBuf::from(home).join(".local/share/bloom-studio");
             }
-            PathBuf::from(".aurapaper")
+            PathBuf::from(".bloom-studio")
         }
     }
 
@@ -1241,7 +1280,7 @@ mod tests {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         std::env::temp_dir()
-            .join(format!("aurapaper_test_{tag}_{now}_{}", std::process::id()))
+            .join(format!("bloom_test_{tag}_{now}_{}", std::process::id()))
             .join("config.json")
     }
 

@@ -1,6 +1,6 @@
 use crate::config::{FitMode, WallpaperKind};
 use crate::platform::{
-    is_aurapaper_process_label, thumb_cache_path, MonitorInfo, PlatformEvent, TickOutcome,
+    is_bloom_process_label, thumb_cache_path, MonitorInfo, PlatformEvent, TickOutcome,
     TrayStateSnapshot,
 };
 use anyhow::Result;
@@ -24,7 +24,7 @@ impl Drop for PlatformRuntime {
 }
 
 pub fn init_platform() -> Option<PlatformRuntime> {
-    let lock_path = std::env::temp_dir().join("aurapaper.lock");
+    let lock_path = std::env::temp_dir().join("bloom-studio.lock");
     if lock_path.exists() {
         if let Ok(pid_str) = fs::read_to_string(&lock_path) {
             if let Ok(pid) = pid_str.trim().parse::<u32>() {
@@ -33,7 +33,7 @@ pub fn init_platform() -> Option<PlatformRuntime> {
                     .output()
                     .ok()
                     .filter(|o| o.status.success())
-                    .map(|o| is_aurapaper_process_label(&String::from_utf8_lossy(&o.stdout)))
+                    .map(|o| is_bloom_process_label(&String::from_utf8_lossy(&o.stdout)))
                     .unwrap_or(false);
                 if alive {
                     return None;

@@ -12,7 +12,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -35,11 +35,11 @@ jobs:
           }
           $ver = "${{ github.ref_name }}".TrimStart('v')
           $repoRoot = (Get-Location).Path
-          Copy-Item target\x86_64-pc-windows-msvc\release\boom-studio.exe Bloom-Studio-windows-x86_64.exe
-          Copy-Item target\aarch64-pc-windows-msvc\release\boom-studio.exe Bloom-Studio-windows-arm64.exe
-          & $iscc "/DAppVersion=$ver" "/DArchName=x86_64" "/DSourceExe=$repoRoot\Bloom-Studio-windows-x86_64.exe" "/DOutputName=BloomStudio-Setup-x86_64" ".github\installer\boom-studio.iss"
+          Copy-Item target\x86_64-pc-windows-msvc\release\bloom-studio.exe Bloom-Studio-windows-x86_64.exe
+          Copy-Item target\aarch64-pc-windows-msvc\release\bloom-studio.exe Bloom-Studio-windows-arm64.exe
+          & $iscc "/DAppVersion=$ver" "/DArchName=x86_64" "/DSourceExe=$repoRoot\Bloom-Studio-windows-x86_64.exe" "/DOutputName=BloomStudio-Setup-x86_64" ".github\installer\bloom-studio.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $iscc "/DAppVersion=$ver" "/DArchName=arm64" "/DSourceExe=$repoRoot\Bloom-Studio-windows-arm64.exe" "/DOutputName=BloomStudio-Setup-arm64" ".github\installer\boom-studio.iss"
+          & $iscc "/DAppVersion=$ver" "/DArchName=arm64" "/DSourceExe=$repoRoot\Bloom-Studio-windows-arm64.exe" "/DOutputName=BloomStudio-Setup-arm64" ".github\installer\bloom-studio.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Move-Item ".github\installer\BloomStudio-Setup-*.exe" .
       - uses: actions/upload-artifact@v7
@@ -67,24 +67,24 @@ jobs:
       - name: Package tar.gz and .deb
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          tar -czf boom-studio-linux-x86_64.tar.gz -C target/release boom-studio
+          tar -czf bloom-studio-linux-x86_64.tar.gz -C target/release bloom-studio
           PKG="deb-pkg"
           mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/128x128/apps"
-          cp target/release/boom-studio "$PKG/usr/bin/boom-studio"
-          chmod 755 "$PKG/usr/bin/boom-studio"
-          cp src/ui/logo.png "$PKG/usr/share/icons/hicolor/128x128/apps/boom-studio.png"
-          cat << EOF > "$PKG/usr/share/applications/boom-studio.desktop"
+          cp target/release/bloom-studio "$PKG/usr/bin/bloom-studio"
+          chmod 755 "$PKG/usr/bin/bloom-studio"
+          cp src/ui/logo.png "$PKG/usr/share/icons/hicolor/128x128/apps/bloom-studio.png"
+          cat << EOF > "$PKG/usr/share/applications/bloom-studio.desktop"
           [Desktop Entry]
           Type=Application
           Name=Bloom Live Wallpaper Studio
           Comment=Ultra-lightweight multi-monitor live & static wallpaper engine
-          Exec=boom-studio
-          Icon=boom-studio
+          Exec=bloom-studio
+          Icon=bloom-studio
           Categories=Utility;Graphics;
           Terminal=false
           EOF
           cat << EOF > "$PKG/DEBIAN/control"
-          Package: boom-studio
+          Package: bloom-studio
           Version: ${VER}
           Section: utils
           Priority: optional
@@ -94,14 +94,14 @@ jobs:
           Maintainer: Bloom Studio <https://github.com/Bas1cVisuals/Bloom-Studio>
           Description: Ultra-lightweight multi-monitor live and static wallpaper engine
           EOF
-          dpkg-deb --build "$PKG" "boom-studio_${VER}_amd64.deb"
+          dpkg-deb --build "$PKG" "bloom-studio_${VER}_amd64.deb"
       - uses: actions/upload-artifact@v7
         with:
           name: linux-x64-binary
           if-no-files-found: error
           path: |
-            boom-studio-linux-x86_64.tar.gz
-            boom-studio_*_amd64.deb
+            bloom-studio-linux-x86_64.tar.gz
+            bloom-studio_*_amd64.deb
 
   build-linux-arm64:
     if: github.event_name == 'push'
@@ -118,24 +118,24 @@ jobs:
       - name: Package tar.gz and .deb
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          tar -czf boom-studio-linux-arm64.tar.gz -C target/release boom-studio
+          tar -czf bloom-studio-linux-arm64.tar.gz -C target/release bloom-studio
           PKG="deb-pkg"
           mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/128x128/apps"
-          cp target/release/boom-studio "$PKG/usr/bin/boom-studio"
-          chmod 755 "$PKG/usr/bin/boom-studio"
-          cp src/ui/logo.png "$PKG/usr/share/icons/hicolor/128x128/apps/boom-studio.png"
-          cat << EOF > "$PKG/usr/share/applications/boom-studio.desktop"
+          cp target/release/bloom-studio "$PKG/usr/bin/bloom-studio"
+          chmod 755 "$PKG/usr/bin/bloom-studio"
+          cp src/ui/logo.png "$PKG/usr/share/icons/hicolor/128x128/apps/bloom-studio.png"
+          cat << EOF > "$PKG/usr/share/applications/bloom-studio.desktop"
           [Desktop Entry]
           Type=Application
           Name=Bloom Live Wallpaper Studio
           Comment=Ultra-lightweight multi-monitor live & static wallpaper engine
-          Exec=boom-studio
-          Icon=boom-studio
+          Exec=bloom-studio
+          Icon=bloom-studio
           Categories=Utility;Graphics;
           Terminal=false
           EOF
           cat << EOF > "$PKG/DEBIAN/control"
-          Package: boom-studio
+          Package: bloom-studio
           Version: ${VER}
           Section: utils
           Priority: optional
@@ -145,14 +145,14 @@ jobs:
           Maintainer: Bloom Studio <https://github.com/Bas1cVisuals/Bloom-Studio>
           Description: Ultra-lightweight multi-monitor live and static wallpaper engine
           EOF
-          dpkg-deb --build "$PKG" "boom-studio_${VER}_arm64.deb"
+          dpkg-deb --build "$PKG" "bloom-studio_${VER}_arm64.deb"
       - uses: actions/upload-artifact@v7
         with:
           name: linux-arm64-binary
           if-no-files-found: error
           path: |
-            boom-studio-linux-arm64.tar.gz
-            boom-studio_*_arm64.deb
+            bloom-studio-linux-arm64.tar.gz
+            bloom-studio_*_arm64.deb
 
   build-macos-arm64:
     runs-on: macos-15
@@ -169,11 +169,11 @@ jobs:
           RAW_TAG: ${{ inputs.target_tag || github.ref_name }}
         run: |
           VER="${RAW_TAG#v}"
-          tar -czf boom-studio-macos-arm64.tar.gz -C target/release boom-studio
+          tar -czf bloom-studio-macos-arm64.tar.gz -C target/release bloom-studio
           APP="dmg-root/Bloom Studio.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          cp target/release/boom-studio "$APP/Contents/MacOS/boom-studio"
-          chmod +x "$APP/Contents/MacOS/boom-studio"
+          cp target/release/bloom-studio "$APP/Contents/MacOS/bloom-studio"
+          chmod +x "$APP/Contents/MacOS/bloom-studio"
           cat << EOF > "$APP/Contents/Info.plist"
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -190,7 +190,7 @@ jobs:
             <key>CFBundleShortVersionString</key>
             <string>${VER}</string>
             <key>CFBundleExecutable</key>
-            <string>boom-studio</string>
+            <string>bloom-studio</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>LSMinimumSystemVersion</key>
@@ -208,11 +208,14 @@ jobs:
           if-no-files-found: error
           path: |
             BloomStudio-macOS-arm64.dmg
-            boom-studio-macos-arm64.tar.gz
+            bloom-studio-macos-arm64.tar.gz
 
   publish:
     needs: [build-windows, build-linux-x64, build-linux-arm64, build-macos-arm64]
+    # Keep Windows & Linux publishing unblocked even if GitHub's macOS runner queue cancels.
     if: ${{ github.event_name == 'push' && !cancelled() && (needs.build-windows.result == 'success' || needs.build-linux-x64.result == 'success' || needs.build-linux-arm64.result == 'success' || needs.build-macos-arm64.result == 'success') }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -244,9 +247,9 @@ jobs:
           | :--- | :--- | :--- | :--- |
           | **Windows 10 / 11** | \`x86_64\` (Most PCs) | \`BloomStudio-Setup-x86_64.exe\` | \`Bloom-Studio-windows-x86_64.exe\` |
           | **Windows 11 on ARM** | \`ARM64\` (Snapdragon X) | \`BloomStudio-Setup-arm64.exe\` | \`Bloom-Studio-windows-arm64.exe\` |
-          | **Ubuntu / Debian / Raspberry Pi OS** | \`x86_64\` | \`boom-studio_${VER}_amd64.deb\` | \`boom-studio-linux-x86_64.tar.gz\` |
-          | **Ubuntu / Debian / Raspberry Pi OS** | \`ARM64\` | \`boom-studio_${VER}_arm64.deb\` | \`boom-studio-linux-arm64.tar.gz\` |
-          | **macOS** | \`ARM64\` (Apple Silicon) | \`BloomStudio-macOS-arm64.dmg\` | \`boom-studio-macos-arm64.tar.gz\` |
+          | **Ubuntu / Debian / Raspberry Pi OS** | \`x86_64\` | \`bloom-studio_${VER}_amd64.deb\` | \`bloom-studio-linux-x86_64.tar.gz\` |
+          | **Ubuntu / Debian / Raspberry Pi OS** | \`ARM64\` | \`bloom-studio_${VER}_arm64.deb\` | \`bloom-studio-linux-arm64.tar.gz\` |
+          | **macOS** | \`ARM64\` (Apple Silicon) | \`BloomStudio-macOS-arm64.dmg\` | \`bloom-studio-macos-arm64.tar.gz\` |
 
           ### What's New in ${GITHUB_REF_NAME} (Hotfixes & New Features)
           - **High-Hz Frame Pacing & Smoothness** — Upgraded Windows pacing to \`CreateWaitableTimerExW\` (\`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION\`) capped per monitor refresh rate (up to \`120 Hz\`, \`0%\` CPU when parked, no burst catch-up ticks) plus \`D3D11_USAGE_DYNAMIC\` (\`Map(WRITE_DISCARD)\`) constant buffers.
@@ -268,6 +271,8 @@ jobs:
   publish-macos-only:
     needs: [build-macos-arm64]
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.target_tag != '' && needs.build-macos-arm64.result == 'success' }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -279,13 +284,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.target_tag }}
         run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid target_tag: $TAG (expected vX.Y.Z)"
+            exit 1
+          fi
           mkdir -p existing
-          gh release download "${TAG}" -R "${GITHUB_REPOSITORY}" --dir existing --skip-existing || true
+          gh release download "${TAG}" -R "${GITHUB_REPOSITORY}" --dir existing --skip-existing
           rm -f existing/SHA256SUMS.txt
           cp mac-artifacts/* existing/
           (cd existing && sha256sum * > SHA256SUMS.txt)
           cat existing/SHA256SUMS.txt
           gh release upload "${TAG}" -R "${GITHUB_REPOSITORY}" --clobber \
             mac-artifacts/BloomStudio-macOS-arm64.dmg \
-            mac-artifacts/boom-studio-macos-arm64.tar.gz \
+            mac-artifacts/bloom-studio-macos-arm64.tar.gz \
             existing/SHA256SUMS.txt

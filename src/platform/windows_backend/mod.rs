@@ -1,3 +1,4 @@
+pub mod accent;
 pub mod audio;
 pub mod clock_overlay;
 pub mod pkg_audio;
@@ -137,11 +138,11 @@ impl Drop for PlatformRuntime {
 pub fn init_platform() -> Option<PlatformRuntime> {
     let owned_mutex = unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let name = to_wide("Local\\AurapaperSingleInstanceMutex");
+        let name = to_wide("Local\\BloomStudioSingleInstanceMutex");
         let handle = CreateMutexW(None, false, PCWSTR(name.as_ptr())).ok()?;
         let owned = OwnedHandle::new(handle)?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            let cls = to_wide("AurapaperTrayWindow");
+            let cls = to_wide("BloomStudioTrayWindow");
             if let Ok(hwnd) = FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) {
                 if !hwnd.0.is_null() {
                     let _ = PostMessageW(

@@ -52,6 +52,9 @@ pub enum AppEvent {
     FilesPicked(Option<Vec<PathBuf>>),
     PickSceneFolder,
     SceneFolderPicked(Option<PathBuf>),
+    PickPlaylistFolder,
+    PlaylistFolderPicked(Option<PathBuf>),
+    ClearPlaylistFolder,
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     SyncPendingScenes,
     SceneControl {
@@ -138,6 +141,7 @@ pub struct SettingsPatch {
     pub shader_audio_reactive: Option<bool>,
     pub enable_html_pages: Option<bool>,
     pub duck_on_media: Option<bool>,
+    pub sync_windows_accent: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -146,6 +150,8 @@ enum UiCommand {
     Ready,
     PickFiles,
     PickSceneFolder,
+    PickPlaylistFolder,
+    ClearPlaylistFolder,
     Relocate {
         id: String,
     },
@@ -347,15 +353,15 @@ impl UiWindow {
         };
 
         let app_url = if cfg!(any(target_os = "windows", target_os = "android")) {
-            concat!("https://aurapaper.localhost/index.html?v=", env!("CARGO_PKG_VERSION"))
+            concat!("https://bloom.localhost/index.html?v=", env!("CARGO_PKG_VERSION"))
         } else {
-            concat!("aurapaper://localhost/index.html?v=", env!("CARGO_PKG_VERSION"))
+            concat!("bloom://localhost/index.html?v=", env!("CARGO_PKG_VERSION"))
         };
 
         let builder = WebViewBuilder::with_web_context(&mut web_context)
             .with_background_color(bg)
             .with_devtools(cfg!(debug_assertions))
-            .with_custom_protocol("aurapaper".to_string(), |_id, req| {
+            .with_custom_protocol("bloom".to_string(), |_id, req| {
                 serve_asset(req.uri().path())
             })
             .with_navigation_handler(|url| handle_navigation_request(&url))
@@ -375,6 +381,12 @@ impl UiWindow {
                         }
                         UiCommand::PickSceneFolder => {
                             let _ = ipc_proxy.send_event(AppEvent::PickSceneFolder);
+                        }
+                        UiCommand::PickPlaylistFolder => {
+                            let _ = ipc_proxy.send_event(AppEvent::PickPlaylistFolder);
+                        }
+                        UiCommand::ClearPlaylistFolder => {
+                            let _ = ipc_proxy.send_event(AppEvent::ClearPlaylistFolder);
                         }
                         UiCommand::Relocate { id } => {
                             let _ = ipc_proxy.send_event(AppEvent::RelocateFile(id));
@@ -495,7 +507,7 @@ impl UiWindow {
                 .replace('\u{2028}', "\\u2028")
                 .replace('\u{2029}', "\\u2029");
             let script = format!(
-                "window.__AURAPAPER_SYNC__ && window.__AURAPAPER_SYNC__({});",
+                "window.__BLOOM_SYNC__ && window.__BLOOM_SYNC__({});",
                 safe_json
             );
             let _ = self.webview.evaluate_script(&script);
@@ -505,7 +517,7 @@ impl UiWindow {
     pub fn push_stats(&self, stats: &UiResourceStats) {
         if let Ok(json) = serde_json::to_string(stats) {
             let script = format!(
-                "window.__AURAPAPER_STATS__ && window.__AURAPAPER_STATS__({});",
+                "window.__BLOOM_STATS__ && window.__BLOOM_STATS__({});",
                 json
             );
             let _ = self.webview.evaluate_script(&script);
@@ -514,7 +526,7 @@ impl UiWindow {
 
     pub fn set_drag_overlay(&self, active: bool) {
         let script = format!(
-            "window.__AURAPAPER_DRAG__ && window.__AURAPAPER_DRAG__({});",
+            "window.__BLOOM_DRAG__ && window.__BLOOM_DRAG__({});",
             active
         );
         let _ = self.webview.evaluate_script(&script);
@@ -558,8 +570,8 @@ pub fn is_allowed_app_url(url: &str) -> bool {
         return false;
     }
     match scheme.to_ascii_lowercase().as_str() {
-        "https" => authority.eq_ignore_ascii_case("aurapaper.localhost"),
-        "aurapaper" => authority.eq_ignore_ascii_case("localhost"),
+        "https" => authority.eq_ignore_ascii_case("bloom.localhost"),
+        "bloom" => authority.eq_ignore_ascii_case("localhost"),
         _ => false,
     }
 }
@@ -695,7 +707,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!("aurapaper_ui_test_{now}"));
+        let dir = std::env::temp_dir().join(format!("bloom_ui_test_{now}"));
         fs::create_dir_all(&dir).unwrap();
 
         let existing = dir.join("present.png");
@@ -743,16 +755,16 @@ mod tests {
 
     #[test]
     fn navigation_and_ipc_origin_validation_blocks_untrusted_origins() {
-        assert!(is_allowed_app_url("https://aurapaper.localhost/index.html"));
-        assert!(is_allowed_app_url("aurapaper://localhost/index.html"));
+        assert!(is_allowed_app_url("https://bloom.localhost/index.html"));
+        assert!(is_allowed_app_url("bloom://localhost/index.html"));
 
-        assert!(!is_allowed_app_url("http://aurapaper.localhost/index.html"));
+        assert!(!is_allowed_app_url("http://bloom.localhost/index.html"));
         assert!(!is_allowed_app_url(
-            "https://aurapaper.localhost.evil.com/index.html"
+            "https://bloom.localhost.evil.com/index.html"
         ));
-        assert!(!is_allowed_app_url("https://user@aurapaper.localhost/"));
-        assert!(!is_allowed_app_url("https://aurapaper.localhost:8080/"));
-        assert!(!is_allowed_app_url("aurapaper://evil.com/index.html"));
+        assert!(!is_allowed_app_url("https://user@bloom.localhost/"));
+        assert!(!is_allowed_app_url("https://bloom.localhost:8080/"));
+        assert!(!is_allowed_app_url("bloom://evil.com/index.html"));
         assert!(!is_allowed_app_url("https://example.com"));
         assert!(!is_allowed_app_url("file:///C:/Windows/win.ini"));
         assert!(!is_allowed_app_url("javascript:alert(1)"));
@@ -760,7 +772,7 @@ mod tests {
 
         assert!(!handle_navigation_request("file:///etc/passwd"));
         assert!(!handle_navigation_request("javascript:alert(1)"));
-        assert!(!handle_new_window_request("https://aurapaper.localhost/"));
+        assert!(!handle_new_window_request("https://bloom.localhost/"));
     }
 
     #[test]

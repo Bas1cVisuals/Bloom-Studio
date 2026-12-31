@@ -115,7 +115,7 @@ impl Drop for OwnedHwnd {
 }
 
 pub(super) struct DCompState {
-    _device: IDCompositionDevice,
+    device: IDCompositionDevice,
     _target: IDCompositionTarget,
     _visual: IDCompositionVisual,
 }
@@ -164,11 +164,12 @@ fn should_reuse_shared_frame(
 pub struct VideoWallpaperPlayer {
     core: Rc<RefCell<SharedMediaCore>>,
     waitable_handle: Option<OwnedHandle>,
-    _dcomp: Option<DCompState>,
+    dcomp: Option<DCompState>,
     swap_chain: IDXGISwapChain1,
     hwnd: OwnedHwnd,
     last_rendered_seq: u64,
     frame_slot_ready: bool,
+    is_dcomp_mirror: bool,
     render_mode: &'static str,
     fit_mode: FitMode,
     monitor_bounds: (i32, i32, i32, i32),
@@ -282,7 +283,7 @@ impl VideoWallpaperPlayer {
                 error_code,
                 started_playback: false,
                 paused: false,
-                source_path: clean_path,
+                source_path: clean_path.clone(),
                 video_width: 0,
                 video_height: 0,
                 last_frame_at: None,
@@ -290,19 +291,39 @@ impl VideoWallpaperPlayer {
             }))
         };
 
-        let (swap_chain, waitable_handle, dcomp, render_mode) = {
-            let c = core.borrow();
-            create_swap_chain(&c.d3d_device, hwnd.raw(), target_width, target_height)?
-        };
+        let mirrored = existing
+            .filter(|s| {
+                s.matches_source(&clean_path)
+                    && s.target_width == target_width
+                    && s.target_height == target_height
+                    && s.fit_mode == fit_mode
+            })
+            .and_then(|s| {
+                let dcomp_src = s.dcomp.as_ref()?;
+                let cloned =
+                    try_clone_dcomp_visual(&dcomp_src.device, hwnd.raw(), &s.swap_chain)?;
+                Some((s.swap_chain.clone(), cloned))
+            });
+
+        let (swap_chain, waitable_handle, dcomp, render_mode, is_dcomp_mirror) =
+            if let Some((sc, cloned_dcomp)) = mirrored {
+                (sc, None, Some(cloned_dcomp), "dcomp-shared-mirror", true)
+            } else {
+                let c = core.borrow();
+                let (sc, wh, dc, mode) =
+                    create_swap_chain(&c.d3d_device, hwnd.raw(), target_width, target_height)?;
+                (sc, wh, dc, mode, false)
+            };
 
         Ok(Self {
             core,
             waitable_handle,
-            _dcomp: dcomp,
+            dcomp,
             swap_chain,
             hwnd,
             last_rendered_seq: 0,
             frame_slot_ready: false,
+            is_dcomp_mirror,
             render_mode,
             fit_mode,
             monitor_bounds: (monitor.left, monitor.top, monitor.width, monitor.height),
@@ -404,6 +425,19 @@ impl VideoWallpaperPlayer {
             }
 
             let now = Instant::now();
+            if self.is_dcomp_mirror {
+                // DirectComposition visual mirrors the primary monitor's swap chain directly
+                // (zero duplicate swap chain VRAM, zero duplicate TransferVideoFrame or Present).
+                // Auto-promote if the primary hasn't ticked recently (e.g. unplugged/reassigned).
+                let primary_alive = c
+                    .last_frame_at
+                    .map(|t| now.saturating_duration_since(t) <= Duration::from_millis(250))
+                    .unwrap_or(true);
+                if primary_alive {
+                    return TickOutcome::Idle;
+                }
+                self.is_dcomp_mirror = false;
+            }
             if should_reuse_shared_frame(
                 c.last_frame_at,
                 c.last_frame_seq,
@@ -715,12 +749,32 @@ fn try_create_dcomp_swap_chain(
             sc,
             waitable,
             DCompState {
-                _device: dcomp_device,
+                device: dcomp_device,
                 _target: dcomp_target,
                 _visual: dcomp_visual,
             },
             mode,
         ))
+    }
+}
+
+fn try_clone_dcomp_visual(
+    dcomp_device: &IDCompositionDevice,
+    hwnd: HWND,
+    swap_chain: &IDXGISwapChain1,
+) -> Option<DCompState> {
+    unsafe {
+        let dcomp_target = dcomp_device.CreateTargetForHwnd(hwnd, BOOL(1)).ok()?;
+        let dcomp_visual = dcomp_device.CreateVisual().ok()?;
+        let content: windows::core::IUnknown = windows::core::Interface::cast(swap_chain).ok()?;
+        dcomp_visual.SetContent(&content).ok()?;
+        dcomp_target.SetRoot(&dcomp_visual).ok()?;
+        dcomp_device.Commit().ok()?;
+        Some(DCompState {
+            device: dcomp_device.clone(),
+            _target: dcomp_target,
+            _visual: dcomp_visual,
+        })
     }
 }
 
@@ -795,7 +849,7 @@ pub(super) fn create_host_window(monitor: &MonitorInfo) -> Result<HWND> {
 
     unsafe {
         let hinstance: HINSTANCE = GetModuleHandleW(None)?.into();
-        let class_name = to_wide("AurapaperWallpaperHost");
+        let class_name = to_wide("BloomStudioWallpaperHost");
         REGISTER_HOST_CLASS.call_once(|| {
             let wc = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
@@ -808,7 +862,7 @@ pub(super) fn create_host_window(monitor: &MonitorInfo) -> Result<HWND> {
             RegisterClassExW(&wc);
         });
 
-        let title = to_wide("AurapaperHost");
+        let title = to_wide("BloomStudioHost");
         let hwnd = CreateWindowExW(
             WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
             PCWSTR(class_name.as_ptr()),

@@ -1110,6 +1110,10 @@
     if (hkRow) hkRow.classList.toggle("hidden", state.global_hotkeys_supported === false);
     const sc = $("opt-show-cosmic");
     if (sc) sc.checked = state.settings.show_cosmic !== false;
+    const swa = $("opt-sync-win-accent");
+    if (swa) swa.checked = !!state.settings.sync_windows_accent;
+    const swaRow = $("setting-row-sync-win-accent");
+    if (swaRow) swaRow.classList.toggle("hidden", state.platform?.os !== "windows");
     const hp = $("opt-html-pages");
     const htmlOn = !!state.settings.enable_html_pages;
     if (hp) hp.checked = htmlOn;
@@ -1877,18 +1881,28 @@
     const plInt = $("pl-interval");
     const plShuf = $("pl-shuffle");
     const plWake = $("pl-wake");
+    const plFolderDesc = $("pl-folder-desc");
+    const plFolderClear = $("pl-folder-clear-btn");
     const plDesc = $("pl-pool-desc");
     const plChips = $("pl-pool-chips");
     if (plEn) plEn.checked = !!pl.enabled;
     if (plInt) plInt.value = String(pl.interval_minutes || 30);
     if (plShuf) plShuf.checked = !!pl.shuffle;
     if (plWake) plWake.checked = !!pl.on_wake;
+    const folderPath = pl.folder_path || "";
+    if (plFolderDesc) {
+      plFolderDesc.textContent = folderPath
+        ? folderPath
+        : "Optional: cycle images, videos, or .pkg files straight from any folder";
+    }
+    if (plFolderClear) plFolderClear.classList.toggle("hidden", !folderPath);
     const pool = Array.isArray(pl.item_ids) ? pl.item_ids : [];
     if (plDesc) {
-      plDesc.textContent =
-        pool.length === 0
-          ? "All visible wallpapers (tap chips to customize)"
-          : `${pool.length} selected for rotation (tap to toggle)`;
+      plDesc.textContent = folderPath
+        ? "Using Rotation folder above (clear folder to use chips)"
+        : pool.length === 0
+        ? "All visible wallpapers (tap chips to customize)"
+        : `${pool.length} selected for rotation (tap to toggle)`;
     }
     if (plChips) {
       plChips.replaceChildren();
@@ -1941,6 +1955,8 @@
     const skipBtn = $("update-skip-btn");
     const strip = $("update-strip");
     const stripText = $("update-strip-text");
+    const stripAction = $("update-strip-action");
+    const settingsBtn = $("settings-btn");
 
     notesEl.classList.add("hidden");
     progWrap.classList.add("hidden");
@@ -1950,6 +1966,7 @@
     cancelBtn.classList.add("hidden");
     skipBtn.classList.add("hidden");
     strip.classList.add("hidden");
+    if (settingsBtn) settingsBtn.classList.remove("has-update");
 
     const busy =
       st.status === "checking" || st.status === "downloading" || st.status === "verifying";
@@ -1977,7 +1994,13 @@
         actionsEl.classList.remove("hidden");
         dlBtn.classList.remove("hidden");
         skipBtn.classList.remove("hidden");
-        stripText.textContent = `Bloom Live Wallpaper Studio v${st.version} is available.`;
+        stripText.textContent = `Bloom Studio v${st.version} is available (${fmtMb(st.asset_size || 0)}).`;
+        if (stripAction) {
+          stripAction.textContent = "Download";
+          stripAction.onclick = () => post("download_update");
+          stripAction.classList.remove("hidden");
+        }
+        if (settingsBtn) settingsBtn.classList.add("has-update");
         strip.classList.remove("hidden");
         break;
       case "downloading": {
@@ -2002,6 +2025,14 @@
         actionsEl.classList.remove("hidden");
         instBtn.textContent = st.can_auto_install ? "Install & Restart" : "Open Verified Download";
         instBtn.classList.remove("hidden");
+        stripText.textContent = `Bloom Studio v${st.version} verified & ready.`;
+        if (stripAction) {
+          stripAction.textContent = st.can_auto_install ? "Install & Restart" : "Open Download";
+          stripAction.onclick = () => post("install_update");
+          stripAction.classList.remove("hidden");
+        }
+        if (settingsBtn) settingsBtn.classList.add("has-update");
+        strip.classList.remove("hidden");
         break;
       case "cancelled":
         statusText.textContent = "Update download cancelled. Temporary files removed.";
@@ -2297,12 +2328,12 @@
     }
   }
 
-  window.__AURAPAPER_STATS__ = (r) => {
+  window.__BLOOM_STATS__ = (r) => {
     state.resources = r;
     renderResourcePill();
   };
 
-  window.__AURAPAPER_SYNC__ = (next) => {
+  window.__BLOOM_SYNC__ = (next) => {
     const prev = state;
     state = next;
     // Fast-path during Cosmic download progress ticks to avoid unnecessary DOM diffs.
@@ -2323,7 +2354,7 @@
     renderAll();
   };
 
-  window.__AURAPAPER_DRAG__ = (active) => {
+  window.__BLOOM_DRAG__ = (active) => {
     $("drop-overlay").classList.toggle("hidden", !active);
   };
 
@@ -2552,6 +2583,18 @@
       post("update_settings", { show_cosmic: e.target.checked });
     };
   }
+  const optSyncWinAccent = $("opt-sync-win-accent");
+  if (optSyncWinAccent) {
+    optSyncWinAccent.onchange = (e) => {
+      state.settings.sync_windows_accent = e.target.checked;
+      post("update_settings", { sync_windows_accent: e.target.checked });
+      showToast(
+        e.target.checked
+          ? "Windows accent color matched to wallpaper"
+          : "Restored previous Windows accent color"
+      );
+    };
+  }
   const replayObBtn = $("replay-onboarding-btn");
   if (replayObBtn) {
     replayObBtn.onclick = () => {
@@ -2657,6 +2700,8 @@
   if ($("pl-interval")) $("pl-interval").onchange = (e) => pushPlaylist({ interval_minutes: Number(e.target.value) || 30 });
   if ($("pl-shuffle")) $("pl-shuffle").onchange = (e) => pushPlaylist({ shuffle: e.target.checked });
   if ($("pl-wake")) $("pl-wake").onchange = (e) => pushPlaylist({ on_wake: e.target.checked });
+  if ($("pl-folder-pick-btn")) $("pl-folder-pick-btn").onclick = () => post("pick_playlist_folder");
+  if ($("pl-folder-clear-btn")) $("pl-folder-clear-btn").onclick = () => post("clear_playlist_folder");
   if ($("pl-next-btn")) $("pl-next-btn").onclick = () => {
     post("next_wallpaper");
     showToast("Switched to next wallpaper");
@@ -2926,10 +2971,10 @@
   $("update-strip-skip").onclick = () => post("skip_update_version");
 
   // Prevent stuck drag overlay when focus leaves or drag cancels externally
-  window.addEventListener("blur", () => window.__AURAPAPER_DRAG__(false));
+  window.addEventListener("blur", () => window.__BLOOM_DRAG__(false));
   document.addEventListener("dragleave", (e) => {
     if (e.relatedTarget === null) {
-      window.__AURAPAPER_DRAG__(false);
+      window.__BLOOM_DRAG__(false);
     }
   });
 
@@ -2963,7 +3008,7 @@
 
     if (e.key === "Escape") {
       if (!$("drop-overlay").classList.contains("hidden")) {
-        window.__AURAPAPER_DRAG__(false);
+        window.__BLOOM_DRAG__(false);
         return;
       }
       if (isClockOpen()) {

@@ -348,7 +348,7 @@ pub fn download_and_verify_asset<F: FnMut(u64, u64)>(
     let safe_name = Path::new(file_name)
         .file_name()
         .and_then(|s| s.to_str())
-        .unwrap_or("aurapaper-update.bin");
+        .unwrap_or("bloom-studio-update.bin");
     let part_path = staging_dir.join(format!("{safe_name}.part"));
     let verified_path = staging_dir.join(safe_name);
 
@@ -473,7 +473,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("aurapaper_dl_{now}"));
+        let dir = std::env::temp_dir().join(format!("bloom_dl_{now}"));
         fs::create_dir_all(&dir).unwrap();
 
         let payload = vec![0x42u8; 32_768];

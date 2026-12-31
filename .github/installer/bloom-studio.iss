@@ -31,7 +31,7 @@ UninstallDisplayIcon={app}\Bloom Studio.exe
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-AppMutex=Local\AurapaperSingleInstanceMutex
+AppMutex=Local\BloomStudioSingleInstanceMutex
 #if ArchName == "arm64"
 ArchitecturesAllowed=arm64
 ArchitecturesInstallIn64BitMode=arm64

@@ -1009,7 +1009,7 @@ pub(super) fn is_cursor_over_desktop(pt: POINT) -> bool {
                     | "SHELLDLL_DefView"
                     | "SysListView32"
                     | "FolderView"
-                    | "AurapaperWallpaperHost"
+                    | "BloomStudioWallpaperHost"
             ) {
                 return true;
             }

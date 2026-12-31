@@ -236,7 +236,7 @@ impl TrayHost {
         callback: impl Fn(PlatformEvent) + 'static,
         state_fn: impl Fn() -> TrayStateSnapshot + 'static,
     ) -> Result<Self> {
-        let hicon = create_aurapaper_icon();
+        let hicon = create_bloom_icon();
         let taskbar_created_msg =
             unsafe { RegisterWindowMessageW(PCWSTR(to_wide("TaskbarCreated").as_ptr())) };
         let frame_tick_pending = Arc::new(AtomicBool::new(false));
@@ -260,7 +260,7 @@ impl TrayHost {
 
         unsafe {
             let hinstance: HINSTANCE = GetModuleHandleW(None)?.into();
-            let cls = to_wide("AurapaperTrayWindow");
+            let cls = to_wide("BloomStudioTrayWindow");
             let wc = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
                 lpfnWndProc: Some(tray_wnd_proc),
@@ -732,7 +732,7 @@ pub fn generate_icon_rgba(size: i32) -> Vec<u8> {
     vec![0u8; (target * target * 4) as usize]
 }
 
-fn create_aurapaper_icon() -> HICON {
+fn create_bloom_icon() -> HICON {
     const SIZE: i32 = 32;
     let rgba = generate_icon_rgba(SIZE);
     let mut pixels = vec![0u32; (SIZE * SIZE) as usize];

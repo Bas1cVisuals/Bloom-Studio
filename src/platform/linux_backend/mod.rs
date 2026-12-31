@@ -1,6 +1,6 @@
 use crate::config::{FitMode, WallpaperKind};
 use crate::platform::{
-    proc_pid_is_aurapaper, thumb_cache_path, MonitorInfo, PlatformEvent, TickOutcome,
+    proc_pid_is_bloom, thumb_cache_path, MonitorInfo, PlatformEvent, TickOutcome,
     TrayStateSnapshot,
 };
 use anyhow::{Context, Result};
@@ -46,11 +46,11 @@ impl Drop for PlatformRuntime {
 }
 
 pub fn init_platform() -> Option<PlatformRuntime> {
-    let lock_path = runtime_ipc_dir().join("aurapaper.lock");
+    let lock_path = runtime_ipc_dir().join("bloom-studio.lock");
     if lock_path.exists() {
         if let Ok(pid_str) = fs::read_to_string(&lock_path) {
             if let Ok(pid) = pid_str.trim().parse::<u32>() {
-                if proc_pid_is_aurapaper(pid, Path::new("/proc")) {
+                if proc_pid_is_bloom(pid, Path::new("/proc")) {
                     return None;
                 }
             }
@@ -308,7 +308,7 @@ impl VideoWallpaperPlayer {
         stop_owned_static_child();
         let is_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
         let ipc_sock = runtime_ipc_dir().join(format!(
-            "aurapaper-mpv-{}-{}.sock",
+            "bloom-studio-mpv-{}-{}.sock",
             std::process::id(),
             monitor.id.replace('/', "_")
         ));
@@ -487,7 +487,7 @@ fn autostart_file() -> PathBuf {
         .unwrap_or_else(|| {
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config")
         });
-    cfg.join("autostart").join("aurapaper.desktop")
+    cfg.join("autostart").join("bloom-studio.desktop")
 }
 
 pub fn is_startup_enabled() -> bool {

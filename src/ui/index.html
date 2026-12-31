@@ -108,7 +108,8 @@
       <div id="update-strip" class="update-strip hidden" role="status" aria-live="polite">
         <span id="update-strip-text"></span>
         <div class="error-actions">
-          <button id="update-strip-view" class="btn-primary btn-xs">View Update</button>
+          <button id="update-strip-action" class="btn-primary btn-xs">Download</button>
+          <button id="update-strip-view" class="btn-ghost btn-xs">Details</button>
           <button id="update-strip-skip" class="btn-ghost btn-xs">Skip</button>
         </div>
       </div>
@@ -348,6 +349,13 @@
                   <button type="button" class="swatch accent-opt" data-accent-opt="rose" title="Rose" aria-label="Rose"></button>
                 </div>
               </div>
+              <label id="setting-row-sync-win-accent" class="setting-row">
+                <div>
+                  <div class="setting-title">Match Windows accent color</div>
+                  <div class="setting-desc">Samples dominant color once per wallpaper switch (0% idle CPU)</div>
+                </div>
+                <input type="checkbox" id="opt-sync-win-accent" class="toggle" />
+              </label>
               <label id="setting-row-show-cosmic" class="setting-row">
                 <div>
                   <div class="setting-title">Show in-house Cosmic collection</div>
@@ -950,6 +958,16 @@
                 </div>
                 <input type="checkbox" id="pl-wake" class="toggle" />
               </label>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title">Rotation folder</div>
+                  <div id="pl-folder-desc" class="setting-desc">Optional: cycle images, videos, or .pkg files straight from any folder</div>
+                </div>
+                <div class="clock-summary-actions">
+                  <button id="pl-folder-pick-btn" type="button" class="btn-ghost btn-xs">Choose Folder</button>
+                  <button id="pl-folder-clear-btn" type="button" class="btn-ghost btn-xs hidden">Clear</button>
+                </div>
+              </div>
               <div class="setting-row">
                 <div>
                   <div class="setting-title">Rotation pool</div>

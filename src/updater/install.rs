@@ -71,7 +71,7 @@ pub fn detect_install_mode_from(
 }
 
 fn is_dir_writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".aurapaper_write_test_{}", std::process::id()));
+    let probe = dir.join(format!(".bloom_write_test_{}", std::process::id()));
     match fs::OpenOptions::new()
         .create_new(true)
         .write(true)
@@ -161,7 +161,7 @@ pub fn rollback_portable_backup(target_path: &Path, backup_path: &Path) -> Resul
 pub fn cleanup_stale_update_artifacts() {
     let helper = AppConfig::data_dir()
         .join("updates")
-        .join("aurapaper-update-helper.exe");
+        .join("bloom-update-helper.exe");
     let _ = fs::remove_file(helper);
 
     if let Ok(exe) = std::env::current_exe() {
@@ -184,7 +184,7 @@ pub fn prepare_and_launch_verified_update(
                 .map_err(|e| format!("Cannot resolve current executable path: {e}"))?;
             let helper_path = AppConfig::data_dir()
                 .join("updates")
-                .join("aurapaper-update-helper.exe");
+                .join("bloom-update-helper.exe");
             fs::copy(&current_exe, &helper_path)
                 .map_err(|e| format!("Failed preparing update helper: {e}"))?;
 
@@ -203,7 +203,7 @@ pub fn prepare_and_launch_verified_update(
                 .map_err(|e| format!("Cannot resolve current executable path: {e}"))?;
             let helper_path = AppConfig::data_dir()
                 .join("updates")
-                .join("aurapaper-update-helper.exe");
+                .join("bloom-update-helper.exe");
             fs::copy(staged_path, &helper_path)
                 .map_err(|e| format!("Failed preparing portable update helper: {e}"))?;
 
@@ -227,7 +227,7 @@ pub fn prepare_and_launch_verified_update(
             {
                 reveal_download_folder(staged_path);
                 return Ok(InstallActionOutcome::ManualActionOpened(
-                    "Verified tarball downloaded cleanly. Extract the updated 'aurapaper' binary over your portable installation."
+                    "Verified tarball downloaded cleanly. Extract the updated 'bloom-studio' binary over your portable installation."
                         .to_string(),
                 ));
             }
@@ -326,7 +326,7 @@ pub fn run_update_helper_cli_if_requested() -> Option<i32> {
 
         wait_for_process_exit(old_pid);
 
-        // Inno Setup script (aurapaper.iss) sets `skipifsilent` on `[Run]`,
+        // Inno Setup script (bloom-studio.iss) sets `skipifsilent` on `[Run]`,
         // so the helper waits for silent setup exit and relaunches the app explicitly.
         let status = Command::new(installer)
             .args(["/SP-", "/SILENT", "/CLOSEAPPLICATIONS", "/SUPPRESSMSGBOXES"])
@@ -376,7 +376,7 @@ mod tests {
         assert_eq!(
             detect_install_mode_from(
                 "windows",
-                Path::new(r"C:\Program Files\Aura Paper\aurapaper.exe"),
+                Path::new(r"C:\Program Files\Bloom Studio\bloom-studio.exe"),
                 true,
                 false
             ),
@@ -385,20 +385,20 @@ mod tests {
         assert_eq!(
             detect_install_mode_from(
                 "windows",
-                Path::new(r"D:\Portable\aurapaper.exe"),
+                Path::new(r"D:\Portable\bloom-studio.exe"),
                 false,
                 true
             ),
             InstallMode::WindowsPortable
         );
         assert_eq!(
-            detect_install_mode_from("linux", Path::new("/usr/bin/aurapaper"), false, false),
+            detect_install_mode_from("linux", Path::new("/usr/bin/bloom-studio"), false, false),
             InstallMode::LinuxPackage
         );
         assert_eq!(
             detect_install_mode_from(
                 "linux",
-                Path::new("/home/user/.local/bin/aurapaper"),
+                Path::new("/home/user/.local/bin/bloom-studio"),
                 false,
                 true
             ),
@@ -407,7 +407,7 @@ mod tests {
         assert_eq!(
             detect_install_mode_from(
                 "macos",
-                Path::new("/Applications/Aura Paper.app/Contents/MacOS/aurapaper"),
+                Path::new("/Applications/Bloom Studio.app/Contents/MacOS/bloom-studio"),
                 false,
                 true
             ),
@@ -421,12 +421,12 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("aurapaper_replace_{now}"));
+        let dir = std::env::temp_dir().join(format!("bloom_replace_{now}"));
         fs::create_dir_all(&dir).unwrap();
 
         let staged = dir.join("staged.exe");
-        let target = dir.join("aurapaper.exe");
-        let backup = dir.join("aurapaper.exe.bak");
+        let target = dir.join("bloom-studio.exe");
+        let backup = dir.join("bloom-studio.exe.bak");
 
         fs::write(&target, b"old-v0.1.0-binary").unwrap();
         fs::write(&staged, b"new-v0.2.0-binary").unwrap();

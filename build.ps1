@@ -27,10 +27,10 @@ $vcvars = if ($Arch -eq "arm64") {
 
 if (Test-Path $vcvars) {
     cmd /c "`"$vcvars`" >nul && cargo build --release --offline --target $targetTriple"
-    $exe = Join-Path $PSScriptRoot "target\$targetTriple\release\boom-studio.exe"
+    $exe = Join-Path $PSScriptRoot "target\$targetTriple\release\bloom-studio.exe"
 } else {
     cargo build --release --target $targetTriple
-    $exe = Join-Path $PSScriptRoot "target\$targetTriple\release\boom-studio.exe"
+    $exe = Join-Path $PSScriptRoot "target\$targetTriple\release\bloom-studio.exe"
 }
 
 if ($LASTEXITCODE -ne 0) {

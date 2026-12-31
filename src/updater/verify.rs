@@ -188,10 +188,10 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("aurapaper_verify_{now}"));
+        let dir = std::env::temp_dir().join(format!("bloom_verify_{now}"));
         std::fs::create_dir_all(&dir).unwrap();
         let file_path = dir.join("payload.bin");
-        let content = b"aurapaper-verified-binary-payload";
+        let content = b"bloom-verified-binary-payload";
         std::fs::write(&file_path, content).unwrap();
 
         let digest = encode_hex_lower(&Sha256::digest(content));

@@ -1393,6 +1393,22 @@ html[data-theme="light"] .clock-right-pane::-webkit-scrollbar-thumb:hover {
   color: var(--text);
 }
 
+#settings-btn.has-update {
+  position: relative;
+}
+
+#settings-btn.has-update::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--brand);
+  box-shadow: 0 0 0 2px var(--s1);
+}
+
 .error-actions {
   display: flex;
   gap: 6px;

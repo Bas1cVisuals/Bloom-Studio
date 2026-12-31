@@ -252,19 +252,19 @@ pub fn open_external_url(url: &str) {
     }
 }
 
-pub fn is_aurapaper_process_label(label: &str) -> bool {
+pub fn is_bloom_process_label(label: &str) -> bool {
     let trimmed = label.trim().trim_matches('\0');
-    !trimmed.is_empty() && trimmed.to_ascii_lowercase().contains("aurapaper")
+    !trimmed.is_empty() && trimmed.to_ascii_lowercase().contains("bloom")
 }
 
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn proc_pid_is_aurapaper(pid: u32, proc_root: &Path) -> bool {
+pub fn proc_pid_is_bloom(pid: u32, proc_root: &Path) -> bool {
     let pid_dir = proc_root.join(pid.to_string());
     if !pid_dir.exists() {
         return false;
     }
     if let Ok(comm) = std::fs::read_to_string(pid_dir.join("comm")) {
-        if is_aurapaper_process_label(&comm) {
+        if is_bloom_process_label(&comm) {
             return true;
         }
     }
@@ -274,7 +274,7 @@ pub fn proc_pid_is_aurapaper(pid: u32, proc_root: &Path) -> bool {
             .next()
             .map(|s| String::from_utf8_lossy(s))
             .unwrap_or_default();
-        return is_aurapaper_process_label(&first_arg);
+        return is_bloom_process_label(&first_arg);
     }
     false
 }
@@ -299,7 +299,7 @@ mod tests {
     #[test]
     fn validates_external_https_urls_strictly() {
         assert!(is_safe_external_https_url(
-            "https://github.com/Bas1cVisuals/AuraPaper"
+            "https://github.com/Bas1cVisuals/Bloom-Studio"
         ));
         assert!(!is_safe_external_https_url("http://example.com"));
         assert!(!is_safe_external_https_url("file:///C:/Windows/System32"));
@@ -345,12 +345,12 @@ mod tests {
     }
 
     #[test]
-    fn proc_pid_lock_verification_distinguishes_aurapaper_from_unrelated_pids() {
+    fn proc_pid_lock_verification_distinguishes_bloom_from_unrelated_pids() {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let proc_root = std::env::temp_dir().join(format!("aurapaper_proc_test_{now}"));
+        let proc_root = std::env::temp_dir().join(format!("bloom_proc_test_{now}"));
         let match_dir = proc_root.join("1234");
         let stale_dir = proc_root.join("5678");
         let cmdline_dir = proc_root.join("9012");
@@ -358,18 +358,18 @@ mod tests {
         std::fs::create_dir_all(&stale_dir).unwrap();
         std::fs::create_dir_all(&cmdline_dir).unwrap();
 
-        std::fs::write(match_dir.join("comm"), "aurapaper\n").unwrap();
+        std::fs::write(match_dir.join("comm"), "bloom-studio\n").unwrap();
         std::fs::write(stale_dir.join("comm"), "bash\n").unwrap();
         std::fs::write(
             cmdline_dir.join("cmdline"),
-            b"/usr/local/bin/aurapaper\0--minimized\0",
+            b"/usr/local/bin/bloom-studio\0--minimized\0",
         )
         .unwrap();
 
-        assert!(proc_pid_is_aurapaper(1234, &proc_root));
-        assert!(!proc_pid_is_aurapaper(5678, &proc_root));
-        assert!(proc_pid_is_aurapaper(9012, &proc_root));
-        assert!(!proc_pid_is_aurapaper(99999, &proc_root));
+        assert!(proc_pid_is_bloom(1234, &proc_root));
+        assert!(!proc_pid_is_bloom(5678, &proc_root));
+        assert!(proc_pid_is_bloom(9012, &proc_root));
+        assert!(!proc_pid_is_bloom(99999, &proc_root));
 
         let _ = std::fs::remove_dir_all(&proc_root);
     }
