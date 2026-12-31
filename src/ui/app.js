@@ -1933,6 +1933,24 @@
     fillWallpaperSelect($("dn-night-wp"), pl.night_wallpaper_id);
   }
 
+  function formatReleaseNotesPlain(raw) {
+    return String(raw || "")
+      .replace(/```[\s\S]*?```/g, "")
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*\|[\s:-]+\|/.test(line))
+      .map((line) =>
+        line
+          .replace(/^#{1,6}\s*/, "")
+          .replace(/\*\*(.*?)\*\*/g, "$1")
+          .replace(/`([^`]*)`/g, "$1")
+          .replace(/^\s*\|(.+)\|\s*$/, (_, row) => row.split("|").map((c) => c.trim()).join(" · "))
+          .trimEnd()
+      )
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
   function renderUpdates() {
     const upd = state.updater || {};
     const st = upd.state || { status: "idle" };
@@ -1988,7 +2006,7 @@
       case "available":
         statusText.textContent = `Update available: v${st.version} (${fmtMb(st.asset_size || 0)})`;
         if (st.release_notes) {
-          notesEl.textContent = st.release_notes;
+          notesEl.textContent = formatReleaseNotesPlain(st.release_notes);
           notesEl.classList.remove("hidden");
         }
         actionsEl.classList.remove("hidden");

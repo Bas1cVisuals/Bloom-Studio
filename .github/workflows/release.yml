@@ -238,28 +238,15 @@ jobs:
             WIN_MB="~2.2"
           fi
           cat << EOF > release-body.md
-          ## Bloom Live Wallpaper Studio ${GITHUB_REF_NAME}
+          Bloom Live Wallpaper Studio ${GITHUB_REF_NAME} (${WIN_MB} MB Windows x64 portable).
 
-          **Bloom Studio** is an ultra-lightweight, multi-monitor **live, shader & static wallpaper engine** with a pure Rust playback engine (\`${WIN_MB} MB\`) and an on-demand OS WebView2 studio UI that unloads completely when closed to the system tray.
+          See CHANGELOG.md for full details or click Generate Notes below for commits included in this release.
 
-          ### Download & Install (Recommended)
-          | Platform | Architecture | Installer | Portable |
-          | :--- | :--- | :--- | :--- |
-          | **Windows 10 / 11** | \`x86_64\` (Most PCs) | \`BloomStudio-Setup-x86_64.exe\` | \`Bloom-Studio-windows-x86_64.exe\` |
-          | **Windows 11 on ARM** | \`ARM64\` (Snapdragon X) | \`BloomStudio-Setup-arm64.exe\` | \`Bloom-Studio-windows-arm64.exe\` |
-          | **Ubuntu / Debian / Raspberry Pi OS** | \`x86_64\` | \`bloom-studio_${VER}_amd64.deb\` | \`bloom-studio-linux-x86_64.tar.gz\` |
-          | **Ubuntu / Debian / Raspberry Pi OS** | \`ARM64\` | \`bloom-studio_${VER}_arm64.deb\` | \`bloom-studio-linux-arm64.tar.gz\` |
-          | **macOS** | \`ARM64\` (Apple Silicon) | \`BloomStudio-macOS-arm64.dmg\` | \`bloom-studio-macos-arm64.tar.gz\` |
+          Install via Scoop (Windows):
+            scoop bucket add bloom https://github.com/Bas1cVisuals/scoop-bloom
+            scoop install bloom-studio
 
-          ### What's New in ${GITHUB_REF_NAME} (Hotfixes & New Features)
-          - **High-Hz Frame Pacing & Smoothness** — Upgraded Windows pacing to \`CreateWaitableTimerExW\` (\`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION\`) capped per monitor refresh rate (up to \`120 Hz\`, \`0%\` CPU when parked, no burst catch-up ticks) plus \`D3D11_USAGE_DYNAMIC\` (\`Map(WRITE_DISCARD)\`) constant buffers.
-          - **Interactive Water-Ripple & Living-Pond Engine (\`.ripple.json\`)** — Pure-Rust D3D11 2-pass renderer (\`ripple_player.rs\`) supporting up to 12 expanding concentric ripples, ambient waves, caustics, smooth Catmull-Rom swimming sprite loops (S-curve tail wave, 5-tap blurred underwater shadows, crest glints, tap-to-scatter), spring-driven floating lily pads / lotus blooms / aquatic plants (\`pad\`, \`lotus\`, \`bud\`, \`plant\`), bare-desktop mouse tap/glide, and WASAPI audio-reactive bass ripples. *(Pair your own local artwork + \`.ripple.json\` sidecar — zero copyrighted media bundled.)*
-          - **Native \`.pkg\` Engine Upgrades (100% Sideload-Only)** — Added generic \`MDLS0004\` GPU bone skinning + cloth/hair spring solver (\`pkg_bones.rs\`, static rest-mesh fallback on malformed rigs, zero heap allocs/frame), exact 19-string physics sweep (\`pkg_physics.rs\`), modularized renderer/preview (\`pkg_player.rs\`, \`pkg_preview.rs\`), particle foundation (\`pkg_particles.rs\`), and expanded in-memory audio pipeline (\`pkg_audio.rs\`). **No \`.pkg\` archives are bundled.**
-          - **Clock Studio Custom Hex Color & Optimizations** — Added native zero-stroke \`<input type="color">\` picker + uppercase hex readout with perceptual auto-contrast (\`u_clock_rgb\`), rAF-throttled live updates, cached RTV, and tight bounding-box early-out.
-          - **Mouse On/Off Gating & Pinned Shader Protection** — Always-visible **Mouse interaction** toggle + top-bar **\`Mouse On\` / \`Mouse Off\`** button across Packages, Shaders, and HTML Pages; skips \`GetCursorPos\` completely when Off and restricts hover to bare desktop only (150 ms cached \`WindowFromPoint\`). Pinned \`ripple_*\` shader entries stay protected under **Shaders** (no \`×\` delete button).
-          - **Cross-Platform CI & macOS \`.dmg\` Packaging Fix** — Fixed the \`BloomStudio-macOS-arm64.dmg\` upload-artifact typo that dropped the \`.dmg\` in earlier releases, added \`if-no-files-found: error\` across all release artifact uploads, added \`LSMinimumSystemVersion\` (\`12.0\`), cleaned up non-Windows warnings/clippy lints, and enabled \`macos-arm64\` in CI on every push and PR.
-
-          > **SmartScreen note:** New unsigned indie installers may show *"Windows protected your PC"* — click **More info → Run anyway**, or verify files against \`SHA256SUMS.txt\`.
+          SmartScreen note: Unsigned indie builds may show "Windows protected your PC" — click More info > Run anyway, or verify files against SHA256SUMS.txt.
           EOF
       - uses: softprops/action-gh-release@v3
         with:
