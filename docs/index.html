@@ -1,25 +1,24 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-accent="teal">
+<html lang="en" data-theme="dark" data-mood="obsidian">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#070709" />
-  <title>Bloom Studio — ~2.75 MB Native Rust Live Wallpaper Engine</title>
-  <meta name="description" content="Bloom Studio is a ~2.75 MB native Rust multi-monitor live wallpaper engine for Windows, Linux, and macOS. Sideloaded .pkg D3D11 scenes with GPU bone skinning, 12 HLSL shaders, interactive single-file .pkg living-pond engine, Universal Clock Studio with Custom hex colors, and encrypted Cosmic Packs." />
-  <meta name="keywords" content="live wallpaper engine, rust wallpaper engine, lightweight wallpaper app, windows live wallpaper, hlsl shaders, audio reactive wallpaper, multi-monitor wallpaper, bas1c visuals, bloom studio" />
+  <meta name="theme-color" content="#0c0d0f" />
+  <title>Bloom Studio — Lightweight Native Rust Live Wallpaper Engine</title>
+  <meta name="description" content="Free, open-source live wallpaper app for Windows, Linux, and macOS. About 3 MB in native Rust with zero background browser processes. v4 is in final testing with a refreshed UI, 6 Studio Moods, MSDF clock rendering, and offline assets." />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Bloom Studio by Bas1c Visuals" />
-  <meta property="og:title" content="Bloom Studio — ~2.75 MB Native Rust Live Wallpaper Engine" />
-  <meta property="og:description" content="Zero-stroke studio, sideloaded .pkg D3D11 rendering, GPU cloth/hair sway, interactive .ripple.json water physics, 12 HLSL shaders, and Universal Clock Studio." />
+  <meta property="og:site_name" content="Bloom Studio by BAS1C VISUALS" />
+  <meta property="og:title" content="Bloom Studio — Live Wallpapers Without the Browser Bloat" />
+  <meta property="og:description" content="Native Rust wallpaper engine (~3 MB). v4 is on the way with a cleaner interface, sharp MSDF clocks, 6 Studio Moods, and offline bundled typography." />
   <meta property="og:url" content="https://bloomstudio.bas1cvisuals.online/" />
   <meta property="og:image" content="https://bloomstudio.bas1cvisuals.online/assets/preview.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Bloom Studio — Your Desktop, in Bloom." />
-  <meta name="twitter:description" content="~2.75 MB native Rust wallpaper engine. Zero idle browser bloat." />
+  <meta name="twitter:title" content="Bloom Studio — v4 Coming Soon" />
+  <meta name="twitter:description" content="Lightweight native Rust wallpaper engine. Zero background browser processes." />
   <meta name="twitter:image" content="https://bloomstudio.bas1cvisuals.online/assets/preview.jpg" />
   <link rel="canonical" href="https://bloomstudio.bas1cvisuals.online/" />
   <link rel="icon" type="image/png" href="assets/icon.png" />
-  <link rel="stylesheet" href="assets/site.css?v=3.2.0" />
+  <link rel="stylesheet" href="assets/site.css?v=4.0.0-preview" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -41,14 +40,14 @@
     <div class="wrap nav-inner">
       <a href="#top" class="brand">
         <img src="assets/icon.png" alt="Bloom Studio" />
-        <span>Bloom Studio</span>
-        <span class="brand-mark-sub" id="navVer">v3.2.0</span>
+        <span class="wordmark">bloom<span class="dot">.</span></span>
+        <span class="nav-ver" id="navVer">v3.2.0</span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#showcase">Showcase</a>
-        <a href="#features">Architecture</a>
+        <a href="#v4">Coming in v4</a>
+        <a href="#showcase">Preview</a>
+        <a href="#features">How it runs</a>
         <a href="#packs">Free Packs</a>
-        <a href="#cosmic">Cosmic</a>
         <a href="#download">Downloads</a>
         <a href="#faq">FAQ</a>
       </nav>
@@ -60,63 +59,71 @@
   </header>
 
   <main id="top">
-    <!-- Dynamic Hero -->
+    <!-- Hero with Live Looping Gradient Brand Marks -->
     <section class="hero">
       <div class="wrap">
+        <div class="hero-logo-loop" role="img" aria-label="Bloom Studio gradient marks">
+          <img class="loop-mark m1 mark-dark-only" src="assets/logos/chrome.png" alt="" />
+          <img class="loop-mark m1 mark-light-only" src="assets/logos/chrome-dark.png" alt="" />
+          <img class="loop-mark m2" src="assets/logos/prism.png" alt="" />
+          <img class="loop-mark m3" src="assets/logos/aurora.png" alt="" />
+          <img class="loop-mark m4" src="assets/logos/champagne.png" alt="" />
+          <img class="loop-mark m5" src="assets/logos/rose.png" alt="" />
+          <img class="loop-mark m6" src="assets/logos/midnight.png" alt="" />
+        </div>
+
         <div class="hero-badge">
           <span class="live-dot" aria-hidden="true"></span>
-          <span id="badgeVer">v3.2.0</span> · ~2.75 MB Native Rust · © BAS1C VISUALS
+          <span>v4 in final testing</span> · Current release <span id="badgeVer">v3.2.0</span>
         </div>
-        <h1>Your desktop, <span class="h1-accent">in bloom.</span></h1>
+
+        <h1>Live wallpapers, <span class="h1-accent">without a browser parked in RAM.</span></h1>
         <p class="lead">
-          A native Rust multi-monitor wallpaper engine built for zero idle bloat. <strong>Sideloaded <code>.pkg</code> D3D11 scenes</strong> with GPU bone skinning, <strong>12 HLSL shaders</strong>, an interactive <strong><code>.ripple.json</code> living-pond engine</strong>, <strong>Universal Clock Studio</strong> with custom colors, and encrypted Cosmic Packs.
+          I got tired of wallpaper apps eating 200+ MB just to sit in the tray, so I built Bloom Studio in native Rust. Closing the settings window unloads the UI completely while your wallpaper keeps running on Direct3D 11.
         </p>
+
         <div class="cta-row">
           <a href="https://apps.microsoft.com/detail/9MVGK69R2WX5" class="btn btn-primary btn-lg">Get on Microsoft Store (Free)</a>
-          <a id="setupBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe" class="btn btn-lg">Direct Installer</a>
-          <a id="portableBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe" class="btn btn-lg">Portable (~2.75 MB)</a>
+          <a id="setupBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/BloomStudio-Setup-x86_64.exe" class="btn btn-lg">Download Installer</a>
+          <a id="portableBtn" href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/latest/download/Bloom-Studio-windows-x86_64.exe" class="btn btn-lg">Portable EXE</a>
         </div>
+
         <div class="meta-row">
-          <span id="detectedHint">Detecting platform…</span>
-          <span>Windows 10/11 · Linux · macOS ARM64</span>
+          <span id="detectedHint">Detecting platform...</span>
+          <span>Windows 10/11, Linux &amp; macOS ARM64</span>
           <span>MIT Open Source</span>
-          <span>Zero Telemetry</span>
+          <span>No accounts or tracking</span>
         </div>
 
-        <div class="stats-grid" aria-label="Live repository statistics">
-          <div class="stat-tile"><div class="stat-val" id="statVer">v3.2.0</div><div class="stat-lbl">Latest Release</div></div>
+        <div class="stats-grid" aria-label="Repository stats">
+          <div class="stat-tile"><div class="stat-val" id="statVer">v3.2.0</div><div class="stat-lbl">Current Release</div></div>
           <div class="stat-tile"><div class="stat-val" id="statStars">—</div><div class="stat-lbl">GitHub Stars</div></div>
-          <div class="stat-tile"><div class="stat-val" id="statDownloads">—</div><div class="stat-lbl">Total Downloads</div></div>
-          <div class="stat-tile"><div class="stat-val">~2.75 MB</div><div class="stat-lbl">Windows Engine</div></div>
+          <div class="stat-tile"><div class="stat-val" id="statDownloads">—</div><div class="stat-lbl">Downloads</div></div>
+          <div class="stat-tile"><div class="stat-val">~3.0 MB</div><div class="stat-lbl">Windows Binary</div></div>
         </div>
 
-        <!-- Interactive Live Studio Showcase -->
+        <!-- Interactive Live Mood Preview -->
         <div class="showcase-wrap" id="showcase">
           <div class="showcase-controls">
-            <span class="showcase-label">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--brand);" aria-hidden="true">
-                <path d="M12 2.5 14.3 9.2 21 11.5l-6.7 2.3L12 20.5l-2.3-6.7L3 11.5l6.7-2.3L12 2.5Z"></path>
-              </svg>
-              Try Bloom live — click accents, theme &amp; wallpapers
-            </span>
-            <div class="swatch-bar" role="group" aria-label="Live theme and accent switcher">
-              <button type="button" class="mood-dot active" data-accent="teal" title="Teal" aria-label="Teal accent"></button>
-              <button type="button" class="mood-dot" data-accent="mono" title="Monochrome" aria-label="Monochrome accent"></button>
-              <button type="button" class="mood-dot" data-accent="indigo" title="Indigo" aria-label="Indigo accent"></button>
-              <button type="button" class="mood-dot" data-accent="amber" title="Amber" aria-label="Amber accent"></button>
-              <button type="button" class="mood-dot" data-accent="rose" title="Rose" aria-label="Rose accent"></button>
+            <span class="showcase-label">Try the 6 new v4 Studio Moods right here on the page</span>
+            <div class="swatch-bar" role="group" aria-label="Studio mood and theme switcher">
+              <button type="button" class="mood-dot active" data-mood="obsidian" title="Studio (monochrome)" aria-label="Studio mood"></button>
+              <button type="button" class="mood-dot" data-mood="abyss" title="Sage" aria-label="Sage mood"></button>
+              <button type="button" class="mood-dot" data-mood="midnight" title="Midnight" aria-label="Midnight mood"></button>
+              <button type="button" class="mood-dot" data-mood="prism" title="Prism" aria-label="Prism mood"></button>
+              <button type="button" class="mood-dot" data-mood="dusk" title="Dusk" aria-label="Dusk mood"></button>
+              <button type="button" class="mood-dot" data-mood="rose" title="Rose" aria-label="Rose mood"></button>
               <span class="mood-sep" aria-hidden="true"></span>
               <button type="button" class="mood-theme-btn" id="siteThemeToggle">Light</button>
             </div>
           </div>
 
           <div class="studio-sim">
-            <div class="studio-sim-glow" aria-hidden="true"></div>
             <div class="sim-top">
               <div class="sim-brand">
                 <img src="assets/icon.png" alt="Bloom" />
                 <span>Bloom Studio</span>
-                <span class="sim-pill"><span class="live-dot" style="width:6px;height:6px;box-shadow:none;"></span><span id="simStatusText">Live · Playing</span></span>
+                <span class="sim-pill"><span class="live-dot"></span><span id="simStatusText">Live · Playing</span></span>
               </div>
               <div style="display:flex;gap:8px;">
                 <button type="button" class="sim-pill" id="simEcoBtn">Eco</button>
@@ -130,13 +137,13 @@
                 <div class="sim-scrim" aria-hidden="true"></div>
                 <div class="sim-overlay">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                    <span class="sim-chip-dark">Synced · Shared Decoder</span>
-                    <span class="sim-watermark">© BAS1C VISUALS</span>
+                    <span class="sim-chip-dark">Synced · 1 shared decoder</span>
+                    <span class="sim-watermark">BAS1C VISUALS</span>
                   </div>
                   <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
                     <div>
                       <div id="simHeroTitle" class="sim-hero-title">Emerald Veil</div>
-                      <div style="font-size:11px;color:rgba(255,255,255,0.72);">Encrypted Cosmic Vault · RAM Playback</div>
+                      <div style="font-size:11px;color:rgba(255,255,255,0.75);">Encrypted Cosmic Vault · RAM playback</div>
                     </div>
                     <span class="sim-chip-dark">60 FPS · D3D11</span>
                   </div>
@@ -149,7 +156,7 @@
                   <div>
                     <div class="sim-disp-title">Display 1 · Primary</div>
                     <div class="sim-disp-sub">2560×1600 · Live</div>
-                    <div class="sim-disp-sub" id="simDisp1Wp" style="color:var(--text-soft);">Emerald Veil</div>
+                    <div class="sim-disp-sub" id="simDisp1Wp">Emerald Veil</div>
                   </div>
                   <span class="sim-disp-dot" aria-hidden="true"></span>
                 </div>
@@ -158,7 +165,7 @@
                   <div>
                     <div class="sim-disp-title">Display 2</div>
                     <div class="sim-disp-sub">1920×1080 · Live</div>
-                    <div class="sim-disp-sub" id="simDisp2Wp" style="color:var(--text-soft);">Emerald Veil</div>
+                    <div class="sim-disp-sub" id="simDisp2Wp">Emerald Veil</div>
                   </div>
                   <span class="sim-disp-dot" aria-hidden="true"></span>
                 </div>
@@ -190,104 +197,116 @@
       </div>
     </section>
 
-    <!-- Launch Trailer -->
-    <section id="trailer" style="padding-top:24px;">
+    <!-- What's Coming in v4 -->
+    <section id="v4">
       <div class="wrap">
         <div class="sec-head reveal">
-          <div class="eyebrow">Watch in Action</div>
-          <h2>48-second Launch Trailer</h2>
-          <p>Privacy-first click-to-load player — YouTube loads only when you press play.</p>
+          <div class="eyebrow">Coming in v4</div>
+          <h2>A cleaner rewrite focused on everyday use</h2>
+          <p>v4 is being tested locally right now before it ships to GitHub and the Microsoft Store. Instead of piling on niche settings, I rebuilt the parts you actually look at and touch.</p>
         </div>
-        <div class="trailer-shell reveal" id="videoFacade" role="button" tabindex="0" aria-label="Play Bloom Studio Launch Trailer on YouTube">
-          <img src="assets/preview.jpg" alt="Bloom Live Wallpaper Studio — Launch Trailer" />
-          <span class="play-btn" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-          </span>
+
+        <div class="v4-grid reveal">
+          <article class="v4-card wide">
+            <span class="v4-tag">Interface</span>
+            <h3>Six Studio Moods and lighter CSS</h3>
+            <p>The separate accent picker is gone. Every mood (Studio, Sage, Midnight, Prism, Dusk, Rose) now owns its own soft background gradient, paired borders, and Dark/Light text contrast. I also removed the heavy full-screen blur filters so scrolling and tab switches stay smooth on 120 Hz displays.</p>
+          </article>
+          <article class="v4-card">
+            <span class="v4-tag">Rendering</span>
+            <h3>Sharp MSDF clock fonts</h3>
+            <p>Custom system font clocks moved from single-channel SDF to real 3-channel RGB MSDF built from TrueType outlines. Bold and serif fonts like Impact and Georgia keep crisp corners at any size.</p>
+          </article>
+          <article class="v4-card">
+            <span class="v4-tag">Clock Studio</span>
+            <h3>12 watch styles and quick controls</h3>
+            <p>Reworked dial previews (Tank, Museum, Nomos, Max Bill, Squircle, Slim Arc), fixed the active-card sync bug, added bigger preview boxes, and put Size, Opacity, 24h, Seconds, and Plate right under the live stage.</p>
+          </article>
+          <article class="v4-card">
+            <span class="v4-tag">Offline Assets</span>
+            <h3>Local WOFF2 fonts and Lucide icons</h3>
+            <p>Inter Variable, Bricolage Grotesque, JetBrains Mono, and the Lucide icon sprite are now embedded directly inside the binary. Zero CDN requests inside the app.</p>
+          </article>
+          <article class="v4-card">
+            <span class="v4-tag">Brand &amp; OS</span>
+            <h3>New Obsidian Chrome icon and accent sync</h3>
+            <p>The app icon is now Obsidian Chrome on a crisp white squircle so it stays visible on both light and dark taskbars. Windows accent matching now updates the Explorer and Start palette properly too.</p>
+          </article>
         </div>
-        <div class="vid-cap">Bloom Studio Launch Trailer · © BAS1C VISUALS · <a href="https://youtu.be/nFUUwWm1064" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>
       </div>
     </section>
 
-    <!-- Engine Footprint & Architecture -->
+    <!-- Trailer -->
+    <section id="trailer" style="padding-top:18px;">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="eyebrow">Video</div>
+          <h2>48-second overview</h2>
+          <p>Click to load YouTube only when you want to watch. No embeds run on page load.</p>
+        </div>
+        <div class="trailer-shell reveal" id="videoFacade" role="button" tabindex="0" aria-label="Play Bloom Studio Launch Trailer on YouTube">
+          <img src="assets/preview.jpg" alt="Bloom Live Wallpaper Studio Launch Trailer" />
+          <span class="play-btn" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </span>
+        </div>
+        <div class="vid-cap"><a href="https://youtu.be/nFUUwWm1064" target="_blank" rel="noopener noreferrer">Watch on YouTube</a></div>
+      </div>
+    </section>
+
+    <!-- Honest Numbers & Architecture -->
     <section id="features">
       <div class="wrap">
         <div class="sec-head reveal">
-          <div class="eyebrow">Architecture</div>
-          <h2>Fast by design, honest by default</h2>
-          <p>Zero Electron runtime parked in RAM. OS WebView2 mounts only while Studio is open and unloads on close.</p>
+          <div class="eyebrow">Performance &amp; Limits</div>
+          <h2>Small footprint, real numbers</h2>
+          <p>Measured on an AMD Ryzen 9 8940HX with RTX 5060 Laptop GPU (2560×1600 + 1920×1080 dual monitors). No hidden background browser when Studio is closed.</p>
         </div>
 
-        <div class="compare-box reveal" aria-label="Binary footprint comparison">
+        <div class="compare-box reveal" aria-label="Binary size comparison">
           <div class="bar-row">
-            <strong>Bloom Studio (Rust)</strong>
+            <strong>Bloom Studio (native Rust)</strong>
             <div class="bar-track"><div class="bar-fill bloom"></div></div>
-            <strong style="text-align:right;color:var(--brand);">~2.75 MB</strong>
+            <strong style="text-align:right;">~3.0 MB</strong>
           </div>
           <div class="bar-row">
-            <span style="color:var(--muted);">Typical Electron / Web-Wrapper App</span>
+            <span style="color:var(--muted);">Typical Electron wallpaper app</span>
             <div class="bar-track"><div class="bar-fill wrapper"></div></div>
-            <span style="text-align:right;color:var(--muted);">~150–300 MB</span>
+            <span style="text-align:right;color:var(--muted);">150–300 MB</span>
           </div>
-          <div class="bar-note"><code>v3.2.0</code> Windows x64 binary (<code>2.75 MB</code>; ARM64 <code>2.41 MB</code>; Linux <code>.deb</code> <code>~1.2 MB</code>; macOS ARM64 <code>.dmg</code> + <code>.tar.gz</code>) vs. typical bundled-browser desktop apps. Dual-display benchmark (<code>23–30% → ~14%</code> 1-core CPU, <code>56.4 → 42.8 MB</code> RAM) measured on <strong>AMD Ryzen 9 8940HX · RTX 5060 Laptop GPU / Radeon 610M · 2560×1600 + 1920×1080</strong>.</div>
+          <div class="bar-note">Dual-display workload (68-layer <code>.pkg</code> on Display 1 + HLSL shader on Display 2) measured around <strong>42.8 MB RAM</strong>, ~14% of one CPU core, and <strong>0 browser processes</strong> once Studio closes to the tray.</div>
         </div>
 
-        <div class="dl-wrap reveal" style="margin-bottom:24px;">
+        <div class="dl-wrap reveal" style="margin-bottom:22px;">
           <table>
-            <thead><tr><th>Mode</th><th>Engine / Implementation</th><th>Measured Memory / GPU</th><th>Honest Limits</th></tr></thead>
+            <thead><tr><th>Mode</th><th>How it renders</th><th>Memory / GPU</th><th>Current limits</th></tr></thead>
             <tbody>
-              <tr><td><strong>Static</strong></td><td><code>IDesktopWallpaper</code> / Linux &amp; macOS native</td><td><strong>0% GPU</strong> · 0 browser</td><td>Still images only</td></tr>
-              <tr><td><strong>Live Video</strong></td><td>D3D11 + DirectComposition + MF (<code>1</code> shared decoder)</td><td>1 active 4K frame ≈ 33 MB</td><td>Linux uses <code>mpv</code>/<code>mpvpaper</code>; macOS planned</td></tr>
-              <tr><td><strong>Shaders</strong></td><td>12 built-in + custom <code>.hlsl</code> (<code>ps_5_0</code>) + opt-in WASAPI</td><td>Tiny GPU draw · 0 browser</td><td>Windows D3D11 only</td></tr>
-              <tr><td><strong>Ripple <code>.pkg</code></strong></td><td>Single-file <code>PKGV0022</code> / <code>.ripple.json</code> water, sprites &amp; spring flora</td><td><strong>~7–11 MB VRAM</strong> · 0 browser</td><td>Auto <code>480×270</code> preview · Windows D3D11</td></tr>
-              <tr><td><strong>Packages (<code>.pkg</code>)</strong></td><td><code>PKGV00xx</code> LZ4/TEX + <code>MDLS0004</code> GPU sway + 19-string physics + WE-GLSL → HLSL + in-memory <code>.ogg</code></td><td><strong>~43–192 MB VRAM</strong> (68 layers, 720p–4K) · 0 browser</td><td>Sideload-only (zero <code>.pkg</code> bundled)</td></tr>
-              <tr><td><strong>HTML Pages</strong></td><td>Optional isolated WebView2 + <code>127.0.0.1:0</code> (<strong>OFF by default</strong>)</td><td>~150–300 MB+ RAM while active</td><td>Windows only; opt-in toggle</td></tr>
-              <tr><td><strong>Clock Studio</strong></td><td>Inline shader SDF / DirectComposition overlay + Custom hex color</td><td>0 VRAM when off · 80–95% pixel early-out</td><td>5 faces incl. System Font atlas</td></tr>
+              <tr><td><strong>Static</strong></td><td>Native OS wallpaper API</td><td><strong>0% GPU</strong></td><td>Still images only</td></tr>
+              <tr><td><strong>Live Video</strong></td><td>D3D11 + DirectComposition + MF (1 shared decoder)</td><td>~33 MB for 1 active 4K frame</td><td>Linux uses <code>mpv</code>/<code>mpvpaper</code>; macOS planned</td></tr>
+              <tr><td><strong>Shaders</strong></td><td>12 built-in + custom <code>.hlsl</code> + optional WASAPI</td><td>Low GPU draw, 0 browser</td><td>Windows D3D11 only</td></tr>
+              <tr><td><strong>Ripple <code>.pkg</code></strong></td><td>Single-file interactive water, flora &amp; sprites</td><td><strong>~7–11 MB VRAM</strong></td><td>Windows D3D11 only</td></tr>
+              <tr><td><strong>Scene <code>.pkg</code></strong></td><td>LZ4/TEX + GPU bone sway + HLSL shader transpiler</td><td>~43–192 MB VRAM (68 layers)</td><td>Sideload your own (none bundled)</td></tr>
+              <tr><td><strong>HTML Pages</strong></td><td>Optional WebView2 (<strong>off by default</strong>)</td><td>150–300 MB+ RAM while open</td><td>Windows only, opt-in toggle</td></tr>
+              <tr><td><strong>Clock Studio</strong></td><td>Inline shader + transparent overlay + RGB MSDF</td><td>0 VRAM when off</td><td>12 curated styles + system fonts</td></tr>
             </tbody>
           </table>
         </div>
 
-        <div class="grid-3">
-          <div class="tile reveal">
-            <div class="tile-ico">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-            </div>
-            <h3>~2.75 MB Native Rust</h3>
-            <p>Direct3D 11, DirectComposition, Media Foundation, and native TLS — zero bundled Chromium weighing down your disk or idle RAM.</p>
+        <div class="grid-3 reveal">
+          <div class="tile">
+            <div class="tile-ico"><svg class="ico" width="17" height="17" aria-hidden="true"><use href="assets/icons.svg#i-zap"></use></svg></div>
+            <h3>Auto-pause built in</h3>
+            <p>Pauses on fullscreen games, battery power, and workstation lock using native Win32 hooks. Optional 30 FPS Eco cap too.</p>
           </div>
-          <div class="tile reveal">
-            <div class="tile-ico">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            </div>
-            <h3>Encrypted Offline Cosmic Vault</h3>
-            <p>Download <code>1K / 2K / 4K</code> once — each tier caches separately as <code>cosmic-*.bpk</code> and decrypts straight to RAM only.</p>
+          <div class="tile">
+            <div class="tile-ico"><svg class="ico" width="17" height="17" aria-hidden="true"><use href="assets/icons.svg#i-monitor"></use></svg></div>
+            <h3>Multi-monitor sync</h3>
+            <p>Share one decoder across monitors with Sync All, or drag individual cards onto separate displays.</p>
           </div>
-          <div class="tile reveal">
-            <div class="tile-ico">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2.5"></rect><path d="M8 21h8M12 17v4"></path></svg>
-            </div>
-            <h3>Single-Decode Sync All</h3>
-            <p>Drive multiple monitors from one shared video decoder with drag-to-display assignment and instant switching.</p>
-          </div>
-          <div class="tile reveal">
-            <div class="tile-ico">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-            </div>
-            <h3>Autopilot Auto-Pause</h3>
-            <p>Pauses playback automatically on fullscreen games, workstation lock, or battery power via native Win32 &amp; WTS hooks.</p>
-          </div>
-          <div class="tile reveal">
-            <div class="tile-ico">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"></path></svg>
-            </div>
-            <h3>Zero-Stroke Adaptive UI</h3>
-            <p>Calm Dark &amp; Light studio crafted with tonal layers, 5 accent moods, and zero CSS blur overhead for crisp 60 FPS.</p>
-          </div>
-          <div class="tile reveal">
-            <div class="tile-ico">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            </div>
-            <h3>Verified Auto-Updater</h3>
-            <p>Quietly checks GitHub Releases with SHA-256 verification and automatic rollback before touching your installed binary.</p>
+          <div class="tile">
+            <div class="tile-ico"><svg class="ico" width="17" height="17" aria-hidden="true"><use href="assets/icons.svg#i-shield-check"></use></svg></div>
+            <h3>Verified updates</h3>
+            <p>Checks GitHub Releases with SHA-256 verification and automatic rollback if anything fails halfway.</p>
           </div>
         </div>
 
@@ -295,87 +314,71 @@
       </div>
     </section>
 
-    <!-- Real v3.1.0 App Screenshots -->
-    <section id="screenshots" style="padding-top:20px;">
+    <!-- Current Release Screenshots -->
+    <section id="screenshots" style="padding-top:16px;">
       <div class="wrap">
         <div class="sec-head reveal">
-          <div class="eyebrow">Real App Screenshots · v3.1.0</div>
-          <h2>Every screen, zero mockups</h2>
-          <p>Captured directly from the actual <code>v3.1.0</code> Bloom Studio UI with real D3D11 shader thumbnails and watermarked © Bas1c Visuals previews. Click any image to zoom.</p>
+          <div class="eyebrow">Screenshots</div>
+          <h2>Current release UI (v3.1 / v3.2)</h2>
+          <p>Fresh v4 screenshots will replace these as soon as the release builds are tagged. Click any shot to view larger.</p>
         </div>
         <div class="shots-grid reveal">
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/01-setup-intro.jpg" data-cosmic-name="Setup Intro — v3.1.0 · ~2.75 MB Native Rust">
-            <div class="cosmic-media"><img src="assets/v3-1/01-setup-intro.jpg" alt="Bloom Studio v3.1.0 Setup Intro" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>Setup Intro</span><span class="cosmic-tier-pill">Onboarding</span></div>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/01-setup-intro.jpg" data-cosmic-name="Setup Intro (v3.1)">
+            <div class="cosmic-media"><img src="assets/v3-1/01-setup-intro.jpg" alt="Bloom Studio setup screen" loading="lazy" /></div>
+            <div class="cosmic-foot"><span>Setup Intro</span><span class="cosmic-tier-pill">v3.1</span></div>
           </button>
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/02-setup-appearance.jpg" data-cosmic-name="Setup Appearance — Dark / Light &amp; 5 Accents">
-            <div class="cosmic-media"><img src="assets/v3-1/02-setup-appearance.jpg" alt="Bloom Studio v3.1.0 Setup Appearance" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>Appearance Picker</span><span class="cosmic-tier-pill">Live Mood</span></div>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/05-studio-dark.jpg" data-cosmic-name="Studio Dashboard Dark (v3.1)">
+            <div class="cosmic-media"><img src="assets/v3-1/05-studio-dark.jpg" alt="Bloom Studio dark dashboard" loading="lazy" /></div>
+            <div class="cosmic-foot"><span>Studio Dark</span><span class="cosmic-tier-pill">v3.1</span></div>
           </button>
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/03-setup-autopilot.jpg" data-cosmic-name="Setup Autopilot — Optional HTML Pages OFF by default">
-            <div class="cosmic-media"><img src="assets/v3-1/03-setup-autopilot.jpg" alt="Bloom Studio v3.1.0 Setup Autopilot" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>Autopilot &amp; Opt-In Web</span><span class="cosmic-tier-pill">Power</span></div>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/06-studio-light-shaders.jpg" data-cosmic-name="Light Mode and Shaders (v3.1)">
+            <div class="cosmic-media"><img src="assets/v3-1/06-studio-light-shaders.jpg" alt="Bloom Studio light mode shaders" loading="lazy" /></div>
+            <div class="cosmic-foot"><span>Light Mode &amp; Shaders</span><span class="cosmic-tier-pill">v3.1</span></div>
           </button>
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/04-setup-how-it-works.jpg" data-cosmic-name="How It Works — Honest Renderer &amp; Memory Specs">
-            <div class="cosmic-media"><img src="assets/v3-1/04-setup-how-it-works.jpg" alt="Bloom Studio v3.1.0 How It Works Tab" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>How It Works</span><span class="cosmic-tier-pill">Transparent</span></div>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/07-clock-studio-split.jpg" data-cosmic-name="Clock Studio (v3.1)">
+            <div class="cosmic-media"><img src="assets/v3-1/07-clock-studio-split.jpg" alt="Bloom Studio Clock Studio" loading="lazy" /></div>
+            <div class="cosmic-foot"><span>Clock Studio</span><span class="cosmic-tier-pill">v3.1</span></div>
           </button>
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/05-studio-dark.jpg" data-cosmic-name="Studio Dashboard — Dark + Teal + Live Telemetry">
-            <div class="cosmic-media"><img src="assets/v3-1/05-studio-dark.jpg" alt="Bloom Studio v3.1.0 Dark Dashboard" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>Studio Dark &amp; Telemetry</span><span class="cosmic-tier-pill">0 Browser</span></div>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/08-settings-dark.jpg" data-cosmic-name="Settings (v3.1)">
+            <div class="cosmic-media"><img src="assets/v3-1/08-settings-dark.jpg" alt="Bloom Studio settings" loading="lazy" /></div>
+            <div class="cosmic-foot"><span>Settings</span><span class="cosmic-tier-pill">v3.1</span></div>
           </button>
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/06-studio-light-shaders.jpg" data-cosmic-name="Studio Light + Indigo — 12 Native D3D11 HLSL Shaders">
-            <div class="cosmic-media"><img src="assets/v3-1/06-studio-light-shaders.jpg" alt="Bloom Studio v3.1.0 Light Mode Shaders" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>Light Mode · Shaders</span><span class="cosmic-tier-pill">12 HLSL</span></div>
-          </button>
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/07-clock-studio-split.jpg" data-cosmic-name="Split Clock Studio — Pinned 16:9 Preview &amp; Scrollable Controls">
-            <div class="cosmic-media"><img src="assets/v3-1/07-clock-studio-split.jpg" alt="Bloom Studio v3.1.0 Split Clock Studio" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>Split Clock Studio</span><span class="cosmic-tier-pill">All Styles</span></div>
-          </button>
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/08-settings-dark.jpg" data-cosmic-name="Settings Sheet — Power, Clock, Opt-In HTML Pages &amp; Updates">
-            <div class="cosmic-media"><img src="assets/v3-1/08-settings-dark.jpg" alt="Bloom Studio v3.1.0 Settings Sheet" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>Settings Sheet</span><span class="cosmic-tier-pill">Controls</span></div>
-          </button>
-          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/09-scenes-rotation.jpg" data-cosmic-name="Scenes &amp; Rotation — Saved Profiles &amp; Day/Night Schedule">
-            <div class="cosmic-media"><img src="assets/v3-1/09-scenes-rotation.jpg" alt="Bloom Studio v3.1.0 Scenes and Rotation" loading="lazy" /></div>
-            <div class="cosmic-foot"><span>Scenes &amp; Rotation</span><span class="cosmic-tier-pill">Schedule</span></div>
+          <button type="button" class="cosmic-card" data-cosmic-src="assets/v3-1/09-scenes-rotation.jpg" data-cosmic-name="Scenes and Rotation (v3.1)">
+            <div class="cosmic-media"><img src="assets/v3-1/09-scenes-rotation.jpg" alt="Bloom Studio scenes and playlists" loading="lazy" /></div>
+            <div class="cosmic-foot"><span>Scenes &amp; Rotation</span><span class="cosmic-tier-pill">v3.1</span></div>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- Free Downloadable Showcase Packs -->
-    <section id="packs" style="padding-top:20px;">
+    <!-- Free Packs -->
+    <section id="packs" style="padding-top:16px;">
       <div class="wrap">
         <div class="sec-head reveal">
-          <div class="eyebrow">Free Optional Packs · Separate from Core App</div>
-          <h2>Download &amp; drop straight into Bloom Studio</h2>
-          <p>Zero bloat inside the <code>2.75 MB</code> engine. Grab optional interactive <code>.pkg</code> scenes and <code>2560×1600</code> original static packs directly from GitHub Releases.</p>
+          <div class="eyebrow">Free Optional Packs</div>
+          <h2>Kept separate so the core app stays tiny</h2>
+          <p>Drop either download straight into Add Media inside Bloom Studio.</p>
         </div>
-        <div class="shots-grid reveal" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));">
-          <div class="tile" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
-            <div class="cosmic-media" style="border-radius:14px;overflow:hidden;">
-              <img src="assets/packs/koi-pond-preview.jpg" alt="Koi Pond — Free Single-File Interactive .pkg" loading="lazy" style="width:100%;display:block;" />
-            </div>
+        <div class="packs-grid reveal">
+          <div class="pack-card">
+            <div class="cosmic-media"><img src="assets/packs/koi-pond-preview.jpg" alt="Koi Pond interactive .pkg preview" loading="lazy" /></div>
             <div>
-              <h3 style="margin:0 0 4px;">Koi Pond — Interactive <code>.pkg</code></h3>
-              <p style="margin:0;font-size:13px;color:var(--muted);">Single-file <code>PKGV0022</code> (<strong>1.30 MB</strong> · no unzipping · auto thumbnail). 3 looping watercolor koi, 12 spring-driven lily pads &amp; lotus blooms, bare-desktop tap/scatter &amp; WASAPI bass ripples. <strong>0 browser · ~7–11 MB VRAM.</strong></p>
+              <h3>Koi Pond — Interactive <code>.pkg</code></h3>
+              <p>Single <strong>1.30 MB</strong> file (no unzipping). Three looping watercolor koi, spring-driven lily pads, bare-desktop tap ripples, and optional bass-reactive ripples. Uses ~7–11 MB VRAM and 0 browser processes.</p>
             </div>
-            <div style="display:flex;gap:8px;margin-top:auto;">
-              <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/koi-pond-pack-v1/Koi.Pond.pkg" class="btn btn-primary btn-sm" style="flex:1;justify-content:center;">Download Koi.Pond.pkg</a>
+            <div class="pack-actions">
+              <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/koi-pond-pack-v1/Koi.Pond.pkg" class="btn btn-primary btn-sm">Download Koi.Pond.pkg</a>
               <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/koi-pond-pack-v1" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Details</a>
             </div>
           </div>
-          <div class="tile" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
-            <div class="cosmic-media" style="border-radius:14px;overflow:hidden;">
-              <img src="assets/packs/trust-the-process-preview.jpg" alt="Trust the Process — 2560x1600 Wallpaper Pack © 2026 Ritesh" loading="lazy" style="width:100%;display:block;" />
-            </div>
+          <div class="pack-card">
+            <div class="cosmic-media"><img src="assets/packs/trust-the-process-preview.jpg" alt="Trust the Process static wallpaper pack" loading="lazy" /></div>
             <div>
-              <h3 style="margin:0 0 4px;">Trust the Process — 9× <code>2560×1600</code></h3>
-              <p style="margin:0;font-size:13px;color:var(--muted);">Original lossless PNG pack (<strong>45.1 MB</strong> · <strong>0% GPU</strong>). Free for personal desktop &amp; lock-screen use. <strong>© 2026 Ritesh (Bas1c Visuals), All Rights Reserved</strong> — do not sell or redistribute.</p>
+              <h3>Trust the Process — 9× <code>2560×1600</code></h3>
+              <p>Original lossless PNG stills (<strong>45.1 MB</strong>, 0% GPU). Free for personal desktop and lock-screen use. Please do not sell or redistribute.</p>
             </div>
-            <div style="display:flex;gap:8px;margin-top:auto;">
-              <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/trust-the-process-pack-v1/Trust-the-Process-2560x1600-v1.zip" class="btn btn-primary btn-sm" style="flex:1;justify-content:center;">Download Pack (45 MB)</a>
+            <div class="pack-actions">
+              <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/download/trust-the-process-pack-v1/Trust-the-Process-2560x1600-v1.zip" class="btn btn-primary btn-sm">Download Pack (45 MB)</a>
               <a href="https://github.com/Bas1cVisuals/Bloom-Studio/releases/tag/trust-the-process-pack-v1" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Details</a>
             </div>
           </div>
@@ -383,99 +386,59 @@
       </div>
     </section>
 
-    <!-- Watermarked Signature Cosmic Collection -->
-    <section id="cosmic">
+    <!-- Encrypted Cosmic Vault -->
+    <section id="cosmic" style="padding-top:16px;">
       <div class="wrap">
         <div class="sec-head reveal">
-          <div class="eyebrow">Signature Cosmic Collection · © BAS1C VISUALS</div>
-          <h2>Encrypted 1K, 2K &amp; 4K In-App Vault</h2>
-          <p id="cosmicSubMeta">Watermarked previews below — click any artwork to inspect. Raw video files never touch your disk.</p>
+          <div class="eyebrow">In-App Vault</div>
+          <h2>Cosmic Collection (1K, 2K &amp; 4K)</h2>
+          <p id="cosmicSubMeta">Watermarked previews below. Downloaded packs stay encrypted on disk and decrypt straight to RAM when playing.</p>
         </div>
         <div class="cosmic-grid reveal">
           <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/01_crimson_supernova_preview.jpg" data-cosmic-name="Crimson Supernova">
-            <div class="cosmic-media">
-              <img src="assets/cosmic/01_crimson_supernova_preview.jpg" alt="Crimson Supernova — © BAS1C VISUALS" loading="lazy" />
-              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
-            </div>
+            <div class="cosmic-media"><img src="assets/cosmic/01_crimson_supernova_preview.jpg" alt="Crimson Supernova" loading="lazy" /><div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">VAULT</span></div></div>
             <div class="cosmic-foot"><span>Crimson Supernova</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
           </button>
           <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/02_emerald_veil_preview.jpg" data-cosmic-name="Emerald Veil">
-            <div class="cosmic-media">
-              <img src="assets/cosmic/02_emerald_veil_preview.jpg" alt="Emerald Veil — © BAS1C VISUALS" loading="lazy" />
-              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
-            </div>
+            <div class="cosmic-media"><img src="assets/cosmic/02_emerald_veil_preview.jpg" alt="Emerald Veil" loading="lazy" /><div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">VAULT</span></div></div>
             <div class="cosmic-foot"><span>Emerald Veil</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
           </button>
           <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/03_gargantua_horizon_preview.jpg" data-cosmic-name="Gargantua Horizon">
-            <div class="cosmic-media">
-              <img src="assets/cosmic/03_gargantua_horizon_preview.jpg" alt="Gargantua Horizon — © BAS1C VISUALS" loading="lazy" />
-              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
-            </div>
+            <div class="cosmic-media"><img src="assets/cosmic/03_gargantua_horizon_preview.jpg" alt="Gargantua Horizon" loading="lazy" /><div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">VAULT</span></div></div>
             <div class="cosmic-foot"><span>Gargantua Horizon</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
           </button>
           <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/04_andromeda_spiral_preview.jpg" data-cosmic-name="Andromeda Spiral">
-            <div class="cosmic-media">
-              <img src="assets/cosmic/04_andromeda_spiral_preview.jpg" alt="Andromeda Spiral — © BAS1C VISUALS" loading="lazy" />
-              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
-            </div>
+            <div class="cosmic-media"><img src="assets/cosmic/04_andromeda_spiral_preview.jpg" alt="Andromeda Spiral" loading="lazy" /><div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">VAULT</span></div></div>
             <div class="cosmic-foot"><span>Andromeda Spiral</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
           </button>
           <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/05_ice_cathedral_preview.jpg" data-cosmic-name="Ice Cathedral">
-            <div class="cosmic-media">
-              <img src="assets/cosmic/05_ice_cathedral_preview.jpg" alt="Ice Cathedral — © BAS1C VISUALS" loading="lazy" />
-              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
-            </div>
+            <div class="cosmic-media"><img src="assets/cosmic/05_ice_cathedral_preview.jpg" alt="Ice Cathedral" loading="lazy" /><div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">VAULT</span></div></div>
             <div class="cosmic-foot"><span>Ice Cathedral</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
           </button>
           <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/06_einstein_ring_preview.jpg" data-cosmic-name="Einstein Ring">
-            <div class="cosmic-media">
-              <img src="assets/cosmic/06_einstein_ring_preview.jpg" alt="Einstein Ring — © BAS1C VISUALS" loading="lazy" />
-              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
-            </div>
+            <div class="cosmic-media"><img src="assets/cosmic/06_einstein_ring_preview.jpg" alt="Einstein Ring" loading="lazy" /><div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">VAULT</span></div></div>
             <div class="cosmic-foot"><span>Einstein Ring</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
           </button>
           <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/07_amber_singularity_preview.jpg" data-cosmic-name="Amber Singularity">
-            <div class="cosmic-media">
-              <img src="assets/cosmic/07_amber_singularity_preview.jpg" alt="Amber Singularity — © BAS1C VISUALS" loading="lazy" />
-              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
-            </div>
+            <div class="cosmic-media"><img src="assets/cosmic/07_amber_singularity_preview.jpg" alt="Amber Singularity" loading="lazy" /><div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">VAULT</span></div></div>
             <div class="cosmic-foot"><span>Amber Singularity</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
           </button>
           <button type="button" class="cosmic-card" data-cosmic-src="assets/cosmic/08_cosmic_nebula_preview.jpg" data-cosmic-name="Cosmic Nebula">
-            <div class="cosmic-media">
-              <img src="assets/cosmic/08_cosmic_nebula_preview.jpg" alt="Cosmic Nebula — © BAS1C VISUALS" loading="lazy" />
-              <div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">© BAS1C VISUALS · VAULT</span></div>
-            </div>
+            <div class="cosmic-media"><img src="assets/cosmic/08_cosmic_nebula_preview.jpg" alt="Cosmic Nebula" loading="lazy" /><div class="wm-overlay"><span class="wm-diagonal">BAS1C VISUALS</span><span class="wm-corner">VAULT</span></div></div>
             <div class="cosmic-foot"><span>Cosmic Nebula</span><span class="cosmic-tier-pill">1K · 2K · 4K</span></div>
           </button>
         </div>
-        <p id="cosmicPacksMeta" style="text-align:center;margin-top:16px;font-size:12.5px;color:var(--muted);">Encrypted Cosmic Packs (1K · 2K · 4K) download inside Bloom Studio and cache separately for instant offline switching.</p>
+        <p id="cosmicPacksMeta" style="text-align:center;margin-top:16px;font-size:12.5px;color:var(--muted);">Each tier caches separately inside Bloom Studio for quick offline switching.</p>
       </div>
     </section>
 
-    <!-- 4-Step Quick Start -->
-    <section id="howto">
-      <div class="wrap">
-        <div class="sec-head reveal">
-          <div class="eyebrow">Quick Start</div>
-          <h2>Running in four steps</h2>
-        </div>
-        <div class="grid-4 reveal">
-          <div class="tile"><div class="step-num">STEP 01</div><h3>Install or Run Portable</h3><p>Grab the auto-detected installer above or the ~2.75 MB portable EXE.</p></div>
-          <div class="tile"><div class="step-num">STEP 02</div><h3>Choose Your Mood</h3><p>Pick Dark or Light, one of 5 accents, and your autopilot preset in setup.</p></div>
-          <div class="tile"><div class="step-num">STEP 03</div><h3>Add Media or Cosmic</h3><p>Drop your own <code>MP4/WebM/MKV/PNG</code> files or unlock <code>1K/2K/4K</code> Cosmic Packs.</p></div>
-          <div class="tile"><div class="step-num">STEP 04</div><h3>Close to Tray</h3><p>Use <code>Space</code> pause, <code>M</code> mute, <code>G</code> Eco 30 FPS — closing frees WebView2 RAM.</p></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Cross-Platform Downloads -->
+    <!-- Downloads -->
     <section id="download">
       <div class="wrap">
         <div class="sec-head reveal">
-          <div class="eyebrow">Releases</div>
-          <h2>Download Bloom Studio <span id="dlVer">v3.2.0</span></h2>
-          <p>Auto-synced with GitHub Releases · <code>SHA256SUMS.txt</code> included on every release.</p>
+          <div class="eyebrow">Downloads</div>
+          <h2>Get Bloom Studio <span id="dlVer">v3.2.0</span></h2>
+          <p>Synced with GitHub Releases. Every build includes <code>SHA256SUMS.txt</code> so you can verify your download.</p>
         </div>
         <div class="dl-wrap reveal">
           <table>
@@ -491,60 +454,41 @@
         </div>
         <div class="dl-wrap reveal" style="margin-top:16px;padding:16px 20px;">
           <p style="margin:0 0 8px;"><strong>Windows (Scoop):</strong> <a href="https://github.com/Bas1cVisuals/scoop-bloom">Bas1cVisuals/scoop-bloom</a></p>
-          <pre style="margin:0;overflow-x:auto;"><code>scoop bucket add bloom https://github.com/Bas1cVisuals/scoop-bloom
+          <pre><code>scoop bucket add bloom https://github.com/Bas1cVisuals/scoop-bloom
 scoop install bloom-studio</code></pre>
         </div>
       </div>
     </section>
 
-    <!-- Evolution Story -->
-    <section id="story">
-      <div class="wrap">
-        <div class="sec-head reveal">
-          <div class="eyebrow">Origin</div>
-          <h2>How Boom became Bloom</h2>
-        </div>
-        <div class="grid-4 reveal">
-          <div class="tile"><div class="step-num">01 · AURA PAPER</div><h3>The Proof</h3><p>Proved native Rust + D3D11 + DirectComposition live wallpapers could destroy their UI completely on close.</p></div>
-          <div class="tile"><div class="step-num">02 · BOOM STUDIO</div><h3>The Engine</h3><p>Added shared single-decode multi-monitor sync, 3-tier previews, automatic memory trimming, and installers.</p></div>
-          <div class="tile"><div class="step-num">03 · BLOOM STUDIO</div><h3>The Craft</h3><p>Sculpted Ceramic Bloom icon, Adaptive Glow Bento dashboard, drag-to-display cards, and calm black/white themes.</p></div>
-          <div class="tile"><div class="step-num">04 · V3.0 – V3.2.0</div><h3>The Breakthrough</h3><p>Zero-stroke UI, high-Hz pacing, sideloaded <code>.pkg</code> D3D11 engine with <code>MDLS0004</code> GPU sway, single-file ripple <code>.pkg</code> packs with auto thumbnails, and Universal Clock Studio with Custom hex colors.</p></div>
-        </div>
-      </div>
-    </section>
-
     <!-- FAQ -->
-    <section id="faq">
+    <section id="faq" style="padding-top:16px;">
       <div class="wrap">
         <div class="sec-head reveal">
           <div class="eyebrow">FAQ</div>
-          <h2>Honest answers</h2>
+          <h2>Straight answers</h2>
         </div>
         <div class="faq-list reveal">
-          <details><summary>Does Bloom Studio use Electron?</summary><p>No. It is a ~2.75 MB native Rust binary using OS WebView2 only while the Studio window is open (or if you opt into <strong>HTML Pages</strong>) — closing releases UI memory completely.</p></details>
-          <details><summary>Do I have to re-download Cosmic 1K / 2K / 4K each time?</summary><p>No. Each tier caches separately in <code>%LOCALAPPDATA%\BloomStudio\cosmic-{1k,2k,4k}.bpk</code> so switching between downloaded tiers is instant and offline.</p></details>
-          <details><summary>Does it auto-apply a wallpaper when I open it?</summary><p>No — starting with v3.0.0 you stay in control and choose when to apply your own media or a Cosmic Pack.</p></details>
-          <details><summary>Why does Windows show SmartScreen?</summary><p>Releases are currently unsigned indie builds. Every release publishes <code>SHA256SUMS.txt</code> so you can verify file integrity directly.</p></details>
-          <details><summary>Does Bloom Studio support shaders, audio reactivity, and clocks on every wallpaper?</summary><p>Yes (Windows). It ships 12 native D3D11 HLSL shaders, optional low-overhead WASAPI loopback audio reactivity (off by default), custom <code>.hlsl</code> sideloading, and <strong>Universal Clock Studio</strong> — inline inside Shaders and via a transparent DirectComposition overlay on Static, Live, Packages, and HTML Pages.</p></details>
-          <details><summary>Can I sideload Wallpaper Engine .pkg files?</summary><p>Yes, natively on Windows with zero Chromium: streaming <code>PKGV00xx</code> parsing decodes LZ4/<code>TEXV</code> assets at display-native resolution, renders <code>MDLS0004</code> puppets with GPU bone skinning/cloth sway, runs exact 19-string physics, transpiles WE-GLSL shaders to HLSL, and plays embedded <code>.ogg/.mp3/.wav</code> audio in memory via Media Foundation. <strong>No <code>.pkg</code> archives are bundled.</strong> Optional WebView2 <strong>HTML Pages</strong> stays off by default.</p></details>
-          <details><summary>Does it affect gaming FPS?</summary><p>Fullscreen and battery auto-pause ship enabled by default via native Win32 &amp; WTS hooks. Active WebGL2 scenes freeze <code>requestAnimationFrame</code> and audio when paused. Static wallpapers use 0% GPU.</p></details>
+          <details><summary>When does v4 ship?</summary><p>Soon. I am testing the new UI, Studio Moods, RGB MSDF font clock, offline fonts, and icon updates locally first. Once everything feels solid with no regressions, v4 will go live on GitHub Releases and the Microsoft Store.</p></details>
+          <details><summary>Does Bloom Studio keep a browser running in the background?</summary><p>No. The settings window uses Windows' built-in WebView2 only while it is open, then destroys it completely when closed to the system tray. Playback itself runs in native Rust and Direct3D 11.</p></details>
+          <details><summary>Why does Windows SmartScreen warn on GitHub downloads?</summary><p>Direct GitHub releases are unsigned indie binaries for now. Every release includes <code>SHA256SUMS.txt</code> so you can verify checksums, or install straight from the <a href="https://apps.microsoft.com/detail/9MVGK69R2WX5" target="_blank" rel="noopener noreferrer">Microsoft Store</a>.</p></details>
+          <details><summary>Can I use my own videos, shaders, and .pkg files?</summary><p>Yes. Drop MP4, WebM, MKV, MOV, PNG, JPG, WebP, custom <code>.hlsl</code> shaders, or <code>.pkg</code> scene packs right into the window. Optional HTML Pages stays turned off by default.</p></details>
+          <details><summary>Does it hurt gaming performance?</summary><p>Fullscreen and battery auto-pause are on by default. Static wallpapers use 0% GPU with no idle render timer.</p></details>
         </div>
       </div>
     </section>
 
-    <!-- Support / UPI -->
-    <section id="support" style="padding-top:20px;">
+    <!-- Support -->
+    <section id="support" style="padding-top:16px;">
       <div class="wrap">
         <div class="sec-head reveal">
-          <div class="eyebrow">Support Independent Craft</div>
-          <h2>Keep Bloom Studio free &amp; open source</h2>
-          <p>Built independently by <strong>BAS1C VISUALS</strong> (Ritesh Bera). Optional tips fund hosting, Windows code signing, and ongoing releases.</p>
+          <div class="eyebrow">Support</div>
+          <h2>Free, MIT, no ads inside the app</h2>
+          <p>Made by <strong>Ritesh Bera</strong> (BAS1C VISUALS). Optional tips help pay for hosting, domain renewals, and Windows code signing.</p>
         </div>
         <div class="upi-grid reveal">
           <div class="upi-card">
-            <h3 style="margin:0 0 3px;font-size:18px;">Donate via UPI</h3>
-            <p style="margin:0 0 14px;font-size:13px;color:var(--muted);">Instant &amp; direct — works with GPay, PhonePe, Paytm, or any UPI app in India.</p>
-            <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);font-weight:700;">Choose an amount</div>
+            <h3 style="margin:0 0 4px;font-size:18px;">Tip via UPI (India)</h3>
+            <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Works with GPay, PhonePe, Paytm, or any UPI app.</p>
             <div class="upi-amounts">
               <button type="button" class="upi-amt" data-amt="10">₹10</button>
               <button type="button" class="upi-amt" data-amt="50">₹50</button>
@@ -570,30 +514,23 @@ scoop install bloom-studio</code></pre>
               <div style="font-size:11.5px;color:#3f3f46;margin-top:8px;">Scan with GPay, PhonePe, Paytm, or any UPI app</div>
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:14px;">
-            <div class="upi-card">
-              <h3 style="margin:0 0 4px;font-size:16px;">Where your support goes</h3>
-              <div class="info-list">
-                <div class="info-item">
-                  <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></div>
-                  <div><h4>Domain &amp; hosting</h4><p>Keeps <code>bas1cvisuals.online</code> &amp; release docs online.</p></div>
-                </div>
-                <div class="info-item">
-                  <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></div>
-                  <div><h4>Windows code signing</h4><p>Works toward removing the SmartScreen prompt on installers.</p></div>
-                </div>
-                <div class="info-item">
-                  <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 14.3 9.2 21 11.5l-6.7 2.3L12 20.5l-2.3-6.7L3 11.5l6.7-2.3L12 2.5Z"></path></svg></div>
-                  <div><h4>Cosmic Packs &amp; native tools</h4><p>Funds future live shader packs, Linux/macOS polish &amp; free utilities.</p></div>
-                </div>
-              </div>
-            </div>
-            <div class="upi-card">
+          <div class="upi-card" style="display:flex;flex-direction:column;gap:14px;">
+            <div>
               <h3 style="margin:0 0 6px;font-size:16px;">Outside India?</h3>
-              <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Support globally via Patreon or GitHub Sponsors.</p>
+              <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">You can also back the project on Patreon or GitHub Sponsors.</p>
               <div style="display:flex;flex-direction:column;gap:8px;">
                 <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sponsor">Support on Patreon</a>
                 <a href="https://github.com/sponsors/Bas1cVisuals" target="_blank" rel="noopener noreferrer" class="btn">GitHub Sponsors (@Bas1cVisuals)</a>
+              </div>
+            </div>
+            <div class="info-list">
+              <div class="info-item">
+                <div class="info-ico"><svg class="ico" width="15" height="15" aria-hidden="true"><use href="assets/icons.svg#i-globe"></use></svg></div>
+                <div><h4>Domain &amp; docs</h4><p>Keeps <code>bas1cvisuals.online</code> running.</p></div>
+              </div>
+              <div class="info-item">
+                <div class="info-ico"><svg class="ico" width="15" height="15" aria-hidden="true"><use href="assets/icons.svg#i-shield-check"></use></svg></div>
+                <div><h4>Code signing</h4><p>Helps fund signed Windows installers.</p></div>
               </div>
             </div>
           </div>
@@ -604,54 +541,54 @@ scoop install bloom-studio</code></pre>
 
   <footer>
     <div class="wrap foot">
-      <span>© 2026 Bloom Studio · <strong>BAS1C VISUALS</strong> · MIT License</span>
+      <span>© 2027 Ritesh Bera · <strong>BAS1C VISUALS</strong> · MIT License</span>
       <div class="foot-links">
         <a href="https://github.com/Bas1cVisuals/Bloom-Studio/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
         <a href="https://github.com/Bas1cVisuals/Bloom-Studio/blob/main/docs/AUTHORING.md" target="_blank" rel="noopener noreferrer">Authoring Docs</a>
         <a href="https://bas1cvisuals.online/">BAS1C VISUALS</a>
-      <a href="https://bas1cvisuals.online/apps">All Apps</a>
-        <a href="donate.html">Donate / UPI</a>
+        <a href="https://bas1cvisuals.online/apps">All Apps</a>
+        <a href="donate.html">Donate</a>
         <a href="privacy.html">Privacy</a>
         <a href="https://github.com/Bas1cVisuals/Bloom-Studio" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </div>
   </footer>
 
-  <!-- Watermarked Cosmic Preview Lightbox -->
-  <div class="lightbox" id="cosmicLb" role="dialog" aria-modal="true" aria-label="Cosmic wallpaper preview">
+  <!-- Lightbox -->
+  <div class="lightbox" id="cosmicLb" role="dialog" aria-modal="true" aria-label="Preview">
     <div class="lb-card">
       <button type="button" class="lb-close" id="lbClose" aria-label="Close">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+        <svg class="ico" width="15" height="15" aria-hidden="true"><use href="assets/icons.svg#i-x"></use></svg>
       </button>
       <div class="lb-media">
         <img id="lbImg" src="" alt="" />
-        <div class="lb-wm-diag">© BAS1C VISUALS · IN-APP VAULT</div>
+        <div class="lb-wm-diag">BAS1C VISUALS</div>
       </div>
       <div class="lb-bar">
         <div>
-          <strong id="lbTitle" style="font-size:15px;">Cosmic Preview</strong>
-          <div style="font-size:11.5px;color:#a1a1aa;">Watermarked reference preview · Unlock 1K / 2K / 4K encrypted inside Bloom Studio</div>
+          <strong id="lbTitle" style="font-size:15px;">Preview</strong>
+          <div style="font-size:11.5px;color:#a1a1aa;">Watermarked preview</div>
         </div>
         <a href="#download" class="btn btn-brand btn-sm">Get Bloom Studio</a>
       </div>
     </div>
   </div>
 
-  <!-- Floating Support Popup -->
+  <!-- Dismissible Support Popup -->
   <aside class="sup-pop" id="supportPopup" hidden aria-label="Support Bloom Studio">
     <button type="button" class="sup-pop-x" id="supPopClose" aria-label="Dismiss">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      <svg class="ico" width="13" height="13" aria-hidden="true"><use href="assets/icons.svg#i-x"></use></svg>
     </button>
     <div class="sup-pop-head">
       <div class="sup-pop-cup" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.2-8.4C1 9.5 2.7 5.5 6.8 5.5c2 0 3.7 1.1 5.2 2.8 1.5-1.7 3.2-2.8 5.2-2.8 4.1 0 5.8 4 4 7.1C19 16.5 12 21 12 21Z"></path></svg>
+        <img src="assets/icon.png" width="22" height="22" alt="" style="border-radius:5px;" />
       </div>
       <div>
-        <h3>Enjoying Bloom Studio?</h3>
-        <p>Help keep it free &amp; open source</p>
+        <h3>Like Bloom Studio?</h3>
+        <p>Free &amp; open source by Ritesh Bera</p>
       </div>
     </div>
-    <p class="sup-pop-body">If Bloom made your desktop faster and cleaner, consider supporting via Patreon or a quick UPI tip — funds code signing &amp; future releases.</p>
+    <p class="sup-pop-body">If it helped clean up your desktop setup, you can chip in on Patreon or via UPI. Helps cover hosting and code signing.</p>
     <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:8px;">
       <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sponsor btn-sm">Support on Patreon</a>
       <a href="donate.html" class="btn btn-brand btn-sm">Donate via UPI (India)</a>
@@ -663,7 +600,7 @@ scoop install bloom-studio</code></pre>
     <button type="button" class="sup-pop-no" id="supPopNo">No thanks</button>
   </aside>
 
-  <script src="assets/ads-config.js?v=3.2.0"></script>
-  <script src="assets/site.js?v=3.2.0"></script>
+  <script src="assets/ads-config.js?v=4.0.0-preview"></script>
+  <script src="assets/site.js?v=4.0.0-preview"></script>
 </body>
 </html>

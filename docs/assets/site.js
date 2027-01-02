@@ -1,5 +1,5 @@
 (() => {
-  const ACCENTS = ["teal", "mono", "indigo", "amber", "rose"];
+  const MOODS = ["obsidian", "abyss", "midnight", "prism", "dusk", "rose"];
   const COSMIC_ITEMS = [
     { id: "01_crimson_supernova", name: "Crimson Supernova", src: "assets/cosmic/01_crimson_supernova_preview.jpg" },
     { id: "02_emerald_veil", name: "Emerald Veil", src: "assets/cosmic/02_emerald_veil_preview.jpg" },
@@ -11,14 +11,14 @@
     { id: "08_cosmic_nebula", name: "Cosmic Nebula", src: "assets/cosmic/08_cosmic_nebula_preview.jpg" },
   ];
 
-  // Live Interactive Theme & Accent Controls
+  // Live Studio Mood & Theme Switcher
   const root = document.documentElement;
-  document.querySelectorAll(".mood-dot[data-accent]").forEach((btn) => {
+  document.querySelectorAll(".mood-dot[data-mood]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const a = btn.dataset.accent;
-      if (!ACCENTS.includes(a)) return;
-      root.setAttribute("data-accent", a);
-      document.querySelectorAll(".mood-dot[data-accent]").forEach((b) => b.classList.toggle("active", b === btn));
+      const m = btn.dataset.mood;
+      if (!MOODS.includes(m)) return;
+      root.setAttribute("data-mood", m);
+      document.querySelectorAll(".mood-dot[data-mood]").forEach((b) => b.classList.toggle("active", b === btn));
     });
   });
 
@@ -89,7 +89,7 @@
     });
   }
 
-  // Watermarked Lightbox for Cosmic Gallery
+  // Watermarked Lightbox
   const lb = document.getElementById("cosmicLb");
   const lbImg = document.getElementById("lbImg");
   const lbTitle = document.getElementById("lbTitle");
@@ -100,7 +100,7 @@
     card.addEventListener("click", () => {
       if (!lb || !lbImg || !lbTitle) return;
       lbImg.src = card.dataset.cosmicSrc;
-      lbTitle.textContent = card.dataset.cosmicName || "Cosmic Preview";
+      lbTitle.textContent = card.dataset.cosmicName || "Preview";
       lb.classList.add("open");
     });
     card.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -281,11 +281,11 @@
           })
           .filter(Boolean);
         if (parts.length > 0) {
-          const msg = `Live in-app Cosmic Packs: ${parts.join(" · ")} — encrypted, cached separately offline, decrypted in RAM only.`;
+          const msg = `Live in-app Cosmic Packs: ${parts.join(" · ")}. Encrypted and cached separately offline.`;
           const el = document.getElementById("cosmicPacksMeta");
           const sub = document.getElementById("cosmicSubMeta");
           if (el) el.textContent = msg;
-          if (sub) sub.textContent = `${parts.join(" · ")}. Watermarked previews below — zero raw video files on disk.`;
+          if (sub) sub.textContent = `${parts.join(" · ")}. Watermarked previews below; full video stays decrypted in RAM only.`;
         }
       }
     });
@@ -362,7 +362,7 @@
     try { localStorage.setItem(supKey, "1"); } catch {}
   };
   if (supPop && !localStorage.getItem(supKey)) {
-    setTimeout(() => supPop.removeAttribute("hidden"), 6000);
+    setTimeout(() => supPop.removeAttribute("hidden"), 7000);
   }
   document.getElementById("supPopClose")?.addEventListener("click", dismissPop);
   document.getElementById("supPopNo")?.addEventListener("click", dismissPop);
@@ -403,7 +403,7 @@
       el.innerHTML = "";
       const lbl = document.createElement("div"); lbl.className = "ad-lbl"; lbl.textContent = meta.label || "Support";
       const row = document.createElement("div"); row.className = "ad-row";
-      const span = document.createElement("span"); span.textContent = meta.houseTitle || "Keep Bloom Studio free & open source.";
+      const span = document.createElement("span"); span.textContent = meta.houseTitle || "Keep Bloom Studio free and open source.";
       const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer sponsored"; a.className = "btn btn-sm btn-sponsor"; a.textContent = meta.houseCta || "Support on Patreon";
       row.append(span, a);
       el.append(lbl, row);
