@@ -1,6 +1,7 @@
 /**
- * Bloom Studio Website — Centralized Ad & Sponsor Config
- * Live today with Patreon + GitHub Sponsors; flip `enabled: true` to activate Google AdSense.
+ * Bloom Studio Website — Ad & Sponsor Config
+ * Shows Patreon + GitHub Sponsors links while `enabled` is false.
+ * Flip `enabled: true` after filling in a live Google AdSense publisher ID.
  */
 window.BLOOM_ADS = {
   enabled: false,
@@ -13,14 +14,14 @@ window.BLOOM_ADS = {
     heroBanner: {
       id: "0000000001",
       label: "Support Bloom Studio",
-      houseTitle: "Keep Bloom Studio free, native (~1.94 MB) & ad-free across Windows, Linux & macOS.",
+      houseTitle: "Free, MIT-licensed, and ~3.1 MB native Rust across Windows, Linux, and macOS.",
       houseCta: "Support on Patreon",
     },
     midBanner: {
       id: "0000000002",
-      label: "Community Sponsor",
-      houseTitle: "Crafted independently by BAS1C VISUALS — zero Electron bloat, zero telemetry.",
-      houseCta: "Join on Patreon",
+      label: "Independent project",
+      houseTitle: "Built and maintained by Ritesh Bera (BAS1C VISUALS). No accounts, no tracking, no background browser.",
+      houseCta: "Back on Patreon",
     },
   },
 };

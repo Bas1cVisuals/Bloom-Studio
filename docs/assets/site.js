@@ -11,13 +11,25 @@
     { id: "08_cosmic_nebula", name: "Cosmic Nebula", src: "assets/cosmic/08_cosmic_nebula_preview.jpg" },
   ];
 
-  // Live Studio Mood & Theme Switcher
+  // Live Studio Mood & Theme Switcher (persisted per browser)
   const root = document.documentElement;
+  const MOOD_KEY = "bloom_site_mood";
+  const THEME_KEY = "bloom_site_theme";
+  const savedMood = (() => { try { return localStorage.getItem(MOOD_KEY); } catch { return null; } })();
+  const savedTheme = (() => { try { return localStorage.getItem(THEME_KEY); } catch { return null; } })();
+  if (savedMood && MOODS.includes(savedMood)) {
+    root.setAttribute("data-mood", savedMood);
+    document.querySelectorAll(".mood-dot[data-mood]").forEach((b) => b.classList.toggle("active", b.dataset.mood === savedMood));
+  }
+  if (savedTheme === "light" || savedTheme === "dark") {
+    root.setAttribute("data-theme", savedTheme);
+  }
   document.querySelectorAll(".mood-dot[data-mood]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const m = btn.dataset.mood;
       if (!MOODS.includes(m)) return;
       root.setAttribute("data-mood", m);
+      try { localStorage.setItem(MOOD_KEY, m); } catch {}
       document.querySelectorAll(".mood-dot[data-mood]").forEach((b) => b.classList.toggle("active", b === btn));
     });
   });
@@ -31,6 +43,7 @@
     themeBtn.addEventListener("click", () => {
       const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
       root.setAttribute("data-theme", next);
+      try { localStorage.setItem(THEME_KEY, next); } catch {}
       syncThemeLabel();
     });
     syncThemeLabel();
@@ -124,19 +137,22 @@
     });
   }
 
-  // Welcome Intro Splash (auto-dismisses after ~1.55s, click or Esc to skip)
+  // Minimal Opening Bumper (shown once per session, click or Esc to skip)
   const intro = document.getElementById("introSplash");
   if (intro) {
+    const INTRO_KEY = "bloom_intro_seen";
     const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const alreadySeen = (() => { try { return sessionStorage.getItem(INTRO_KEY) === "1"; } catch { return false; } })();
     const hideIntro = () => {
       if (intro.classList.contains("done")) return;
+      try { sessionStorage.setItem(INTRO_KEY, "1"); } catch {}
       intro.classList.add("done");
       setTimeout(() => intro.remove(), 660);
     };
-    if (prefersReduced) {
+    if (prefersReduced || alreadySeen) {
       intro.remove();
     } else {
-      const t = setTimeout(hideIntro, 1050);
+      const t = setTimeout(hideIntro, 950);
       intro.addEventListener("click", () => { clearTimeout(t); hideIntro(); });
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") { clearTimeout(t); hideIntro(); }
@@ -288,14 +304,16 @@
   }
 
   if (document.getElementById("setupBtn")) {
-    detectPlatform().then(async (platKey) => {
+    detectPlatform().then((platKey) => {
       applyRelease(platKey, null);
-      const rel = await fetchJsonCached(
+
+      fetchJsonCached(
         "bloom_latest_rel",
         "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases/latest",
         10 * 60 * 1000
-      ).catch(() => null);
-      if (rel) applyRelease(platKey, rel);
+      )
+        .then((rel) => { if (rel) applyRelease(platKey, rel); })
+        .catch(() => {});
 
       fetchJsonCached("bloom_repo_meta", "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio", 15 * 60 * 1000)
         .then((repo) => {
@@ -314,26 +332,28 @@
         })
         .catch(() => {});
 
-      const cosmic = await fetchJsonCached(
+      fetchJsonCached(
         "bloom_cosmic_rel",
         "https://api.github.com/repos/Bas1cVisuals/Bloom-Studio/releases/tags/cosmic-pack-v1",
         30 * 60 * 1000
-      ).catch(() => null);
-      if (cosmic && Array.isArray(cosmic.assets)) {
-        const parts = ["1k", "2k", "4k"]
-          .map((t) => {
-            const a = cosmic.assets.find((x) => (x.name || "").toLowerCase() === `cosmic-${t}.bpk`);
-            return a ? `${t.toUpperCase()} (${fmtMb(a.size || 0)})` : null;
-          })
-          .filter(Boolean);
-        if (parts.length > 0) {
-          const msg = `Live in-app Cosmic Packs: ${parts.join(" · ")}. Encrypted and cached separately offline.`;
-          const el = document.getElementById("cosmicPacksMeta");
-          const sub = document.getElementById("cosmicSubMeta");
-          if (el) el.textContent = msg;
-          if (sub) sub.textContent = `${parts.join(" · ")}. Watermarked previews below; full video stays decrypted in RAM only.`;
-        }
-      }
+      )
+        .then((cosmic) => {
+          if (!cosmic || !Array.isArray(cosmic.assets)) return;
+          const parts = ["1k", "2k", "4k"]
+            .map((t) => {
+              const a = cosmic.assets.find((x) => (x.name || "").toLowerCase() === `cosmic-${t}.bpk`);
+              return a ? `${t.toUpperCase()} (${fmtMb(a.size || 0)})` : null;
+            })
+            .filter(Boolean);
+          if (parts.length > 0) {
+            const msg = `Live in-app Cosmic Packs: ${parts.join(" · ")}. Encrypted and cached separately offline.`;
+            const el = document.getElementById("cosmicPacksMeta");
+            const sub = document.getElementById("cosmicSubMeta");
+            if (el) el.textContent = msg;
+            if (sub) sub.textContent = `${parts.join(" · ")}. Watermarked previews below; full video stays decrypted in RAM only.`;
+          }
+        })
+        .catch(() => {});
     });
   }
 

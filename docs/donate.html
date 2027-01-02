@@ -4,39 +4,64 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0c0d0f" />
-  <title>Donate — Bloom Studio · BAS1C VISUALS</title>
-  <meta name="description" content="Support Bloom Live Wallpaper Studio via UPI (India), Patreon, or GitHub Sponsors." />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="Ritesh Bera (BAS1C VISUALS)" />
+  <title>Support Bloom Studio — Donate via UPI, Patreon, or GitHub Sponsors</title>
+  <meta name="description" content="Back Bloom Live Wallpaper Studio directly via UPI (India), Patreon, or GitHub Sponsors. Helps pay for domain hosting and Windows code signing." />
+  <link rel="canonical" href="https://bloomstudio.bas1cvisuals.online/donate.html" />
   <link rel="icon" type="image/png" href="assets/icon.png" />
-  <link rel="stylesheet" href="assets/site.css?v=4.0.0-preview" />
+  <link rel="apple-touch-icon" href="assets/icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Bloom Studio" />
+  <meta property="og:title" content="Support Bloom Studio" />
+  <meta property="og:description" content="Help keep Bloom Studio free, open source, and ad-free. Tip via UPI, Patreon, or GitHub Sponsors." />
+  <meta property="og:url" content="https://bloomstudio.bas1cvisuals.online/donate.html" />
+  <meta property="og:image" content="https://bloomstudio.bas1cvisuals.online/assets/preview.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Support Bloom Studio" />
+  <meta name="twitter:description" content="Help pay for hosting and Windows code signing for Bloom Studio." />
+  <meta name="twitter:image" content="https://bloomstudio.bas1cvisuals.online/assets/preview.jpg" />
+  <link rel="stylesheet" href="assets/site.css?v=4.0.0" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Bloom Studio", "item": "https://bloomstudio.bas1cvisuals.online/" },
+        { "@type": "ListItem", "position": 2, "name": "Donate", "item": "https://bloomstudio.bas1cvisuals.online/donate.html" }
+      ]
+    }
+  </script>
 </head>
 <body>
   <div class="ambient-field" aria-hidden="true"></div>
 
   <header class="site-nav">
     <div class="wrap nav-inner">
-      <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);">
-        <a href="index.html">Home</a>
-        <span>›</span>
-        <strong style="color:var(--text);">Donate</strong>
+      <div class="breadcrumb">
+        <a href="./">Home</a>
+        <span aria-hidden="true">›</span>
+        <strong>Donate</strong>
       </div>
-      <a href="index.html" class="brand">
-        <img src="assets/icon.png" alt="Bloom Studio" />
-        <span>Bloom Studio</span>
+      <a href="./" class="brand">
+        <img src="assets/icon.png" width="24" height="24" alt="Bloom Studio" />
+        <span class="wordmark">bloom<span class="dot">.</span></span>
       </a>
     </div>
   </header>
 
   <main class="wrap" style="padding-bottom:64px;">
     <section class="hero" style="padding-bottom:34px;">
-      <div class="hero-badge"><span class="live-dot" aria-hidden="true"></span> © BAS1C VISUALS · Independent Open Source</div>
-      <h1>Support this <span class="h1-accent">project.</span></h1>
-      <p class="lead">Bloom Studio is free, open source, and contains zero bundled browser bloat. An optional tip funds hosting, Windows code signing, and future native releases.</p>
+      <div class="hero-badge"><span class="live-dot" aria-hidden="true"></span> © 2027 BAS1C VISUALS · MIT Open Source</div>
+      <h1>Support <span class="h1-accent">Bloom Studio.</span></h1>
+      <p class="lead">Bloom Studio stays free, open source, and around 3.1 MB in native Rust. Optional tips help pay for hosting, domain renewals, and Windows code signing.</p>
     </section>
 
     <div class="upi-grid">
       <div class="upi-card">
-        <h2 style="margin:0 0 4px;font-size:20px;letter-spacing:-0.02em;">Donate via UPI</h2>
-        <p style="margin:0 0 18px;font-size:13px;color:var(--muted);">Instant &amp; direct — works with GPay, PhonePe, Paytm, or any UPI app in India.</p>
+        <h2 style="margin:0 0 4px;font-size:20px;letter-spacing:-0.02em;">Tip via UPI (India)</h2>
+        <p style="margin:0 0 18px;font-size:13px;color:var(--muted);">Works with GPay, PhonePe, Paytm, or any UPI app.</p>
 
         <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);font-weight:700;">Choose an amount</div>
         <div class="upi-amounts">
@@ -48,7 +73,7 @@
           <button type="button" class="amt upi-amt" data-amt="1000">₹1000</button>
         </div>
 
-        <input id="customAmt" class="upi-input" type="number" min="1" step="1" placeholder="₹ Or enter a custom amount" />
+        <input id="customAmt" class="upi-input" type="number" min="1" step="1" placeholder="₹ Or enter a custom amount" aria-label="Custom tip amount in INR" />
         <div class="big-amt" id="bigAmt">₹100</div>
 
         <div class="upi-id-box">
@@ -65,38 +90,33 @@
         </div>
 
         <div class="upi-qr" id="qrWrap" hidden>
-          <img id="qrImg" alt="UPI QR code for riteshbera@kotakbank" />
+          <img id="qrImg" width="220" height="220" alt="UPI QR code for riteshbera@kotakbank" />
           <div style="margin-top:8px;font-size:12px;color:#3f3f46;">Scan with GPay, PhonePe, Paytm, or any UPI app</div>
         </div>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:14px;">
         <div class="upi-card">
-          <h3 style="margin:0 0 4px;font-size:16px;">Where your support goes</h3>
+          <h2 style="margin:0 0 4px;font-size:16px;">Where it goes</h2>
           <div class="info-list">
             <div class="info-item">
-              <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></div>
-              <div><h4>Domain &amp; hosting</h4><p>Keeps <code>bas1cvisuals.online</code> &amp; release docs online.</p></div>
+              <div class="info-ico"><svg class="ico" width="15" height="15" aria-hidden="true"><use href="assets/icons.svg#i-globe"></use></svg></div>
+              <div><h3>Domain &amp; hosting</h3><p>Keeps <code>bas1cvisuals.online</code> and release docs running.</p></div>
             </div>
             <div class="info-item">
-              <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></div>
-              <div><h4>Windows code signing</h4><p>Helps remove the SmartScreen warning on new installers.</p></div>
+              <div class="info-ico"><svg class="ico" width="15" height="15" aria-hidden="true"><use href="assets/icons.svg#i-shield-check"></use></svg></div>
+              <div><h3>Windows code signing</h3><p>Helps remove SmartScreen warnings on direct GitHub installers.</p></div>
             </div>
             <div class="info-item">
-              <div class="info-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 14.3 9.2 21 11.5l-6.7 2.3L12 20.5l-2.3-6.7L3 11.5l6.7-2.3L12 2.5Z"></path></svg></div>
-              <div><h4>Open-source creator tools</h4><p>Supports Bloom Studio, AI Meta Chopper, OmniGrab &amp; GPUPress Studio.</p></div>
+              <div class="info-ico"><svg class="ico" width="15" height="15" aria-hidden="true"><use href="assets/icons.svg#i-zap"></use></svg></div>
+              <div><h3>Other free tools</h3><p>Supports Bloom Studio, AI Meta Chopper, OmniGrab, and GPUPress Studio.</p></div>
             </div>
           </div>
         </div>
 
         <div class="upi-card">
-          <h3 style="margin:0 0 6px;font-size:16px;">Every rupee counts</h3>
-          <p style="margin:0;font-size:13px;color:var(--muted);">No accounts, no tracking, and no paywalls. Bloom Studio stays free and open source either way.</p>
-        </div>
-
-        <div class="upi-card">
-          <h3 style="margin:0 0 6px;font-size:16px;">Outside India?</h3>
-          <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Support globally via Patreon or GitHub Sponsors.</p>
+          <h2 style="margin:0 0 6px;font-size:16px;">Outside India?</h2>
+          <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">Back the project on Patreon or GitHub Sponsors.</p>
           <div style="display:flex;flex-direction:column;gap:8px;">
             <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sponsor">Support on Patreon</a>
             <a href="https://github.com/sponsors/Bas1cVisuals" target="_blank" rel="noopener noreferrer" class="btn">GitHub Sponsors (@Bas1cVisuals)</a>
@@ -109,10 +129,14 @@
   <footer>
     <div class="wrap foot">
       <span>© 2027 Ritesh Bera · <strong>BAS1C VISUALS</strong> · MIT License</span>
-      <div class="foot-links"><a href="index.html">Back to Home</a><a href="privacy.html">Privacy</a></div>
+      <div class="foot-links">
+        <a href="./">Home</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/Bas1cVisuals/Bloom-Studio" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
     </div>
   </footer>
 
-  <script src="assets/site.js?v=4.0.0-preview"></script>
+  <script src="assets/site.js?v=4.0.0"></script>
 </body>
 </html>

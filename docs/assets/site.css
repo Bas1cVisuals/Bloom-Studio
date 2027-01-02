@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Bloom Studio — Official Website (v4 Preview)
+   Bloom Studio — Official Website (v4.0.0)
    Offline WOFF2 typography, 6 fluid Studio Moods (Dark & Light), GPU-only
    motion, zero external font/icon CDNs.
    Copyright (c) 2027 Ritesh Bera (BAS1C VISUALS).
@@ -1191,6 +1191,65 @@ html[data-theme="light"] .intro-mark .mark-light-only { display: block; }
 .scroll-arrow {
   position: relative;
   z-index: 1;
+}
+
+/* Skip Link & Shared Sub-pages */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 200;
+  padding: 8px 14px;
+  border-radius: var(--r-pill);
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 12px;
+}
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.breadcrumb strong {
+  color: var(--text);
+}
+.prose-page {
+  padding: 64px 0 80px;
+  max-width: 780px;
+}
+.prose-card {
+  padding: 36px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.prose-card h1 {
+  margin: 8px 0 6px;
+  font-family: "Bricolage Grotesque", "Inter Variable", system-ui, sans-serif;
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -0.03em;
+}
+.prose-card h2 {
+  margin: 26px 0 8px;
+  font-size: 17px;
+  letter-spacing: -0.015em;
+}
+.prose-card p {
+  margin: 0 0 12px;
+  color: var(--text-soft);
+  line-height: 1.65;
+}
+.prose-date {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* Reveal */
