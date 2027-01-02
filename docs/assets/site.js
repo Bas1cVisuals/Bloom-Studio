@@ -124,6 +124,52 @@
     });
   }
 
+  // Welcome Intro Splash (auto-dismisses after ~1.55s, click or Esc to skip)
+  const intro = document.getElementById("introSplash");
+  if (intro) {
+    const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hideIntro = () => {
+      if (intro.classList.contains("done")) return;
+      intro.classList.add("done");
+      setTimeout(() => intro.remove(), 620);
+    };
+    if (prefersReduced) {
+      intro.remove();
+    } else {
+      const t = setTimeout(hideIntro, 1550);
+      intro.addEventListener("click", () => { clearTimeout(t); hideIntro(); });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { clearTimeout(t); hideIntro(); }
+      }, { once: true });
+    }
+  }
+
+  // Scroll-to-Top Floating Button + Progress Ring
+  const scrollBtn = document.getElementById("scrollTopBtn");
+  const ringFill = document.getElementById("scrollRingFill");
+  if (scrollBtn) {
+    const CIRC = 2 * Math.PI * 19; // r=19 => ~119.38
+    let ticking = false;
+    const updateScroll = () => {
+      ticking = false;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const frac = Math.min(1, Math.max(0, y / max));
+      scrollBtn.classList.toggle("visible", y > 320);
+      if (ringFill) {
+        ringFill.style.strokeDasharray = `${CIRC.toFixed(2)}`;
+        ringFill.style.strokeDashoffset = `${(CIRC * (1 - frac)).toFixed(2)}`;
+      }
+    };
+    window.addEventListener("scroll", () => {
+      if (!ticking) { ticking = true; requestAnimationFrame(updateScroll); }
+    }, { passive: true });
+    scrollBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    updateScroll();
+  }
+
   // Scroll Reveal Observer
   const reveals = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && reveals.length > 0) {
