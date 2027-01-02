@@ -136,7 +136,7 @@
     if (prefersReduced) {
       intro.remove();
     } else {
-      const t = setTimeout(hideIntro, 1550);
+      const t = setTimeout(hideIntro, 1050);
       intro.addEventListener("click", () => { clearTimeout(t); hideIntro(); });
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") { clearTimeout(t); hideIntro(); }
