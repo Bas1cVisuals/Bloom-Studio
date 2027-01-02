@@ -90,7 +90,7 @@
 
         <h1>Live wallpapers, <span class="h1-accent">without a browser parked in RAM.</span></h1>
         <p class="lead">
-          I got tired of wallpaper apps eating 200+ MB just to sit in the tray, so I built Bloom Studio in native Rust. Closing the settings window unloads the UI completely while your wallpaper keeps running on Direct3D 11.
+          Bloom Studio runs playback directly in native Rust and Direct3D 11. The settings window uses Windows' built-in WebView2 only while it is open, then unloads it when you close to the tray.
         </p>
 
         <div class="cta-row">
@@ -110,7 +110,7 @@
           <div class="stat-tile"><div class="stat-val" id="statVer">v3.2.0</div><div class="stat-lbl">Current Release</div></div>
           <div class="stat-tile"><div class="stat-val" id="statStars">—</div><div class="stat-lbl">GitHub Stars</div></div>
           <div class="stat-tile"><div class="stat-val" id="statDownloads">—</div><div class="stat-lbl">Downloads</div></div>
-          <div class="stat-tile"><div class="stat-val">~3.0 MB</div><div class="stat-lbl">Windows Binary</div></div>
+          <div class="stat-tile"><div class="stat-val">3.09 MB</div><div class="stat-lbl">v4 Dev Binary</div></div>
         </div>
 
         <!-- Interactive Live Mood Preview -->
@@ -213,36 +213,57 @@
       <div class="wrap">
         <div class="sec-head reveal">
           <div class="eyebrow">Coming in v4</div>
-          <h2>A cleaner rewrite focused on everyday use</h2>
-          <p>v4 is being tested locally right now before it ships to GitHub and the Microsoft Store. Instead of piling on niche settings, I rebuilt the parts you actually look at and touch.</p>
+          <h2>Engine upgrades, UI fixes, and full size transparency</h2>
+          <p>v4 is running local tests right now before it ships to GitHub Releases and the Microsoft Store. Every change below is already compiled and passing 86 unit tests.</p>
         </div>
 
         <div class="v4-grid reveal">
-          <article class="v4-card wide">
+          <article class="v4-card">
+            <span class="v4-tag">GPU Routing</span>
+            <h3>iGPU-first power routing</h3>
+            <p>Prefers Intel or AMD integrated graphics automatically so muxless laptops keep their dedicated RTX or RX GPU asleep. Falls back to default hardware, then WARP software rendering for VMs, RDP, or eGPU unplugs.</p>
+          </article>
+          <article class="v4-card">
+            <span class="v4-tag">VRAM</span>
+            <h3>Shared clocks and mixed-res video</h3>
+            <p>Clock overlays now share one D3D11 device and compiled shaders across all monitors. Synced video mirrors across different monitor resolutions (like 2560×1600 + 1920×1080) using a hardware DComp scale transform instead of allocating a second swapchain.</p>
+          </article>
+          <article class="v4-card">
+            <span class="v4-tag">Stability</span>
+            <h3>Safe Mode and Power Saver</h3>
+            <p>Two failed launches in a row drop cleanly into Safe Mode (playback paused, one-click resume) so a bad custom shader or corrupt .pkg cannot trap you. Windows Energy Saver and battery under 20% automatically cap live FPS at 30.</p>
+          </article>
+          <article class="v4-card">
+            <span class="v4-tag">Transitions</span>
+            <h3>Hardware fade-on-apply</h3>
+            <p>Switching live videos, shaders, or .pkg scenes now runs a 280ms cubic ease-out fade on the Windows DWM compositor thread. Zero extra VRAM and the effect detaches once finished.</p>
+          </article>
+          <article class="v4-card">
+            <span class="v4-tag">Clocks</span>
+            <h3>RGB MSDF fonts and 12 dials</h3>
+            <p>Custom system font clocks switched from single-channel SDF to 3-channel RGB MSDF built from TrueType outlines with a shared 1-slot cache across monitors. Fixed the Clock Studio active-card bug, enlarged previews, and added quick sliders under the stage.</p>
+          </article>
+          <article class="v4-card">
             <span class="v4-tag">Interface</span>
-            <h3>Six Studio Moods and lighter CSS</h3>
-            <p>The separate accent picker is gone. Every mood (Studio, Sage, Midnight, Prism, Dusk, Rose) now owns its own soft background gradient, paired borders, and Dark/Light text contrast. I also removed the heavy full-screen blur filters so scrolling and tab switches stay smooth on 120 Hz displays.</p>
+            <h3>6 moods, offline fonts, real fixes</h3>
+            <p>Replaced the old accent dots and full-screen CSS blurs with 6 lighter gradient moods (Dark and Light), bundled WOFF2 fonts, Lucide icons, a new Obsidian Chrome white-squircle icon, and race-free Windows Explorer/Start accent syncing.</p>
           </article>
-          <article class="v4-card">
-            <span class="v4-tag">Rendering</span>
-            <h3>Sharp MSDF clock fonts</h3>
-            <p>Custom system font clocks moved from single-channel SDF to real 3-channel RGB MSDF built from TrueType outlines. Bold and serif fonts like Impact and Georgia keep crisp corners at any size.</p>
-          </article>
-          <article class="v4-card">
-            <span class="v4-tag">Clock Studio</span>
-            <h3>12 watch styles and quick controls</h3>
-            <p>Reworked dial previews (Tank, Museum, Nomos, Max Bill, Squircle, Slim Arc), fixed the active-card sync bug, added bigger preview boxes, and put Size, Opacity, 24h, Seconds, and Plate right under the live stage.</p>
-          </article>
-          <article class="v4-card">
-            <span class="v4-tag">Offline Assets</span>
-            <h3>Local WOFF2 fonts and Lucide icons</h3>
-            <p>Inter Variable, Bricolage Grotesque, JetBrains Mono, and the Lucide icon sprite are now embedded directly inside the binary. Zero CDN requests inside the app.</p>
-          </article>
-          <article class="v4-card">
-            <span class="v4-tag">Brand &amp; OS</span>
-            <h3>New Obsidian Chrome icon and accent sync</h3>
-            <p>The app icon is now Obsidian Chrome on a crisp white squircle so it stays visible on both light and dark taskbars. Windows accent matching now updates the Explorer and Start palette properly too.</p>
-          </article>
+        </div>
+
+        <div class="dl-wrap reveal" style="margin-top:20px;">
+          <table>
+            <thead><tr><th>Why v4 grew (+0.34 MB vs v3.2.0)</th><th>Size</th><th>What it buys you</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Previous shipped release (v3.2.0)</strong></td><td><code>2.75 MB</code></td><td>Baseline engine (v3.1.2 was 2.57 MB)</td></tr>
+              <tr><td>3 offline variable WOFF2 fonts</td><td><code>+127.3 KB</code></td><td>Inter, Bricolage Grotesque, JetBrains Mono with zero CDN calls</td></tr>
+              <tr><td>7 transparent logo marks (Dark/Light)</td><td><code>+164.8 KB</code></td><td>Automatic sidebar contrast swap and setup loop</td></tr>
+              <tr><td><code>app-icon.png</code> (Obsidian Chrome tile)</td><td><code>+32.1 KB</code></td><td>Crisp visibility on both light and dark taskbars</td></tr>
+              <tr><td>Lucide v1.98.0 icon sprite (29 icons)</td><td><code>+8.8 KB</code></td><td>Consistent local UI icons, zero external requests</td></tr>
+              <tr><td>Rebuilt 7-size PNG-in-ICO (<code>bloom.ico</code>)</td><td><code>−74.2 KB</code></td><td>Smaller than old 135 KB icon while staying crisp up to 256px</td></tr>
+              <tr><td>New engine code (MSDF, multi-GPU, Safe Mode)</td><td><code>+~81 KB</code></td><td>WARP fallback, iGPU routing, DComp fade, shared overlay GPU, mixed-res mirroring</td></tr>
+              <tr><td><strong>Current v4 dev binary (Windows x64)</strong></td><td><strong><code>3.09 MB</code></strong></td><td><code>3,239,936</code> bytes · 86 / 86 tests passing · zero new runtime dependencies</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
