@@ -131,7 +131,7 @@
     const hideIntro = () => {
       if (intro.classList.contains("done")) return;
       intro.classList.add("done");
-      setTimeout(() => intro.remove(), 620);
+      setTimeout(() => intro.remove(), 660);
     };
     if (prefersReduced) {
       intro.remove();
