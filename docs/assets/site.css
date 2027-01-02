@@ -1115,8 +1115,10 @@ footer { border-top: 1px solid var(--border); padding: 26px 0; }
   width: 76px;
   height: 76px;
   object-fit: contain;
-  display: block;
 }
+.intro-mark .mark-light-only { display: none; }
+html[data-theme="light"] .intro-mark .mark-dark-only { display: none; }
+html[data-theme="light"] .intro-mark .mark-light-only { display: block; }
 .intro-title {
   font-family: "Bricolage Grotesque", "Inter Variable", system-ui, sans-serif;
   font-size: clamp(26px, 4vw, 38px);
