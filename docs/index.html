@@ -55,7 +55,7 @@
             "https://apps.microsoft.com/detail/9MVGK69R2WX5"
           ],
           "featureList": [
-            "Manual GPU selector (Auto, Integrated GPU, Dedicated GPU, CPU Software WARP)",
+            "Manual GPU selector (Auto best-GPU, Integrated GPU, Dedicated GPU, CPU Software WARP)",
             "Single-decoder multi-monitor video sync and mixed-resolution DComp mirroring",
             "12 built-in HLSL shaders plus custom .hlsl and interactive .pkg scene support",
             "3-channel RGB MSDF custom font clocks and 12 minimal dial styles",
@@ -102,7 +102,7 @@
               "name": "Can I choose which GPU or CPU powers Bloom Studio?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. v4 adds a Graphics processor dropdown in Settings with Auto (iGPU-first), Integrated GPU, Dedicated GPU, and CPU Software (WARP), switching live without restarting the app."
+                "text": "Yes. v4 adds a Graphics processor dropdown in Settings with Auto (best available GPU), Integrated GPU, Dedicated GPU, and CPU Software (WARP), switching live without restarting the app."
               }
             },
             {
@@ -317,7 +317,7 @@
           <article class="v4-card">
             <span class="v4-tag">GPU Control</span>
             <h3>Pick your GPU, iGPU, or CPU</h3>
-            <p>Auto keeps dedicated laptop cards asleep on Intel/AMD iGPUs. Prefer manual control? Switch live between Auto, Integrated GPU, Dedicated GPU (NVIDIA/AMD/Arc), and CPU Software (WARP) in Settings with your real detected adapter name and zero restart.</p>
+            <p>Auto picks your best available GPU (like an RTX, RX, or Intel Arc card) and falls back safely to integrated graphics or CPU. Prefer battery savings or manual control? Switch live between Auto, Integrated GPU, Dedicated GPU, and CPU Software (WARP) in Settings with zero restart.</p>
           </article>
           <article class="v4-card">
             <span class="v4-tag">VRAM</span>
@@ -601,7 +601,7 @@ scoop install bloom-studio</code></pre>
         <div class="faq-list reveal">
           <details><summary>When does Bloom Studio v4 ship?</summary><p>v4.0.0 is wrapping up local portable testing on Windows right now (87/87 unit tests passing, 3.10 MB binary). Once verified, it rolls out to GitHub Releases, the Microsoft Store, and Scoop.</p></details>
           <details><summary>Does Bloom Studio keep a browser running in the background?</summary><p>No. The settings window uses Windows' built-in WebView2 only while it is open, then destroys it completely when closed to the system tray. Playback runs in native Rust and Direct3D 11.</p></details>
-          <details><summary>Can I choose which GPU or CPU powers Bloom Studio?</summary><p>Yes. v4 adds a Graphics processor dropdown in Settings with Auto (iGPU-first), Integrated GPU, Dedicated GPU, and CPU Software (WARP). It detects your real adapters and switches live without restarting the app.</p></details>
+          <details><summary>Can I choose which GPU or CPU powers Bloom Studio?</summary><p>Yes. v4 adds a Graphics processor dropdown in Settings with Auto (best available GPU), Integrated GPU, Dedicated GPU, and CPU Software (WARP). It detects your real adapters and switches live without restarting the app.</p></details>
           <details><summary>Why does Windows SmartScreen warn on GitHub downloads?</summary><p>Direct GitHub releases are unsigned indie binaries for now. Every release includes <code>SHA256SUMS.txt</code> so you can verify checksums, or install straight from the <a href="https://apps.microsoft.com/detail/9MVGK69R2WX5" target="_blank" rel="noopener noreferrer">Microsoft Store</a>.</p></details>
           <details><summary>Can I use my own videos, shaders, and .pkg files?</summary><p>Yes. Drop MP4, WebM, MKV, MOV, PNG, JPG, WebP, custom <code>.hlsl</code> shaders, or <code>.pkg</code> scene packs right into the window. Optional HTML Pages stays turned off by default.</p></details>
           <details><summary>Does it hurt gaming performance or battery life?</summary><p>Fullscreen and battery auto-pause are on by default. Static wallpapers use 0% GPU with no idle render timer, and Windows Energy Saver or low battery automatically caps live FPS at 30.</p></details>
